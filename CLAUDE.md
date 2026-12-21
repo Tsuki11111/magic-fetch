@@ -1,0 +1,115 @@
+# CLAUDE.md
+
+## 项目是什么
+
+个人用的音乐搜索聚合、选择性下载与本地曲库播放工具：Python 3.12 负责多源搜索、SQLite 入库与下载，Flutter 负责轻量本地曲库与播放；v1.1 新增 B 站视频音频导出（解析公开视频 → 下载 AAC 音轨 → 系统 ffmpeg 无损封装为纯音频 `.m4a`），v1.5 新增 B 站视频 MP4 导出与多 P/合集批量（DASH 视频流 + AAC 音轨 → ffmpeg `-c copy` 合并 `.mp4`，单次 ≤50 项）。
+当前阶段：M1–M7 + v1.1 + v1.3 本地目录打开/删除修复 + v1.4「本地」页 + 播放卡顿修复 + 单实例限制 + 白名单修复 + 视频页文件定位 + 风控提示 + v1.5 MP4 导出/批量已完成（Python 端 7 个内置音源 + FastAPI 服务/流代理/下载/视频导出/CLI，222 项 pytest；Flutter Windows 应用含 SidecarManager/搜索/曲库/本地/视频/下载/播放器/设置，79 项 flutter test，`flutter analyze` 0 问题；`scripts/build_windows.ps1` 一键打包产出 `dist/music-fetch-windows-x64.zip` 约 35.3MB，解压即可运行）。
+形态：Windows 桌面优先，Flutter Windows 应用 + 随包 Python FastAPI sidecar，打包为可执行程序。
+硬约束：仅限个人学习研究；公开源只对标记可下载的条目开放下载，主流平台适配器只做公开可访问内容，不做 VIP/付费/DRM/验证码绕过。酷狗匿名取流需登录，当前仅元数据适配器。B 站功能只处理匿名公开内容（单视频、多 P 投稿或公开合集，批量仅 MP4 且单次 ≤50 项，不做 UP 主空间/系列/收藏夹/全站抓取），不传 Cookie/账号参数，VIP/付费/充电/登录可见/风控校验内容直接失败并给中文原因，不绕过；音视频下载地址都过域名白名单。
+
+## 设计原则（跨语言通用）
+
+无论用什么语言，架构、模块与目录都按面向对象思想组织，而不是随手堆放：
+
+- 按职责/领域划分模块，目录反映业务概念；一个模块只有一个变化理由。
+- 依赖指向抽象：业务层不直接依赖框架、数据库、外部 HTTP；跨边界一律经接口/契约，
+  语言没有 interface 时用抽象基类、Protocol、trait 或模块公开契约表达。
+- 变化点封装在边界后：外部系统、可替换策略放在接口后面，换实现不改调用方。
+- 组合优于继承；行为与数据放在一起，避免上帝类/上帝模块。
+- 跨模块只通过公开契约交互，不直接访问对方内部数据结构。
+- 尊重语言惯用法：Python 用 Protocol/ABC；Dart/Flutter 按官方惯用法，不强行造类层次。
+
+## 常用命令
+
+在项目根目录 `music-fetch/` 下执行（venv 为 `.venv`，Python 3.12.3）：
+
+- 装依赖：`./.venv/Scripts/python.exe -m pip install -r requirements-dev.txt`（含 pytest、pytest-asyncio、pyinstaller；运行时依赖含 `yt-dlp==2026.12.12`）
+- 全部 Python 测试：`./.venv/Scripts/python.exe -m pytest -q`（222 项；适配器/解析/下载测试用 mock，不访问真实站点；ffmpeg 集成测试在本机有 ffmpeg 时运行）
+- 本地服务：`./.venv/Scripts/python.exe -m music_fetch serve --port 8765 --token <token>`（`--data-dir` 可写在 `serve` 前或后；默认数据目录 `%LOCALAPPDATA%\music-fetch`，可用环境变量 `MUSIC_FETCH_DATA_DIR` 覆盖；token 也可用 `MUSIC_FETCH_TOKEN`）
+- CLI 搜索：`./.venv/Scripts/python.exe -m music_fetch search "关键词" --limit 5 --sources netease,qqmusic`
+- CLI 下载：`./.venv/Scripts/python.exe -m music_fetch download <track_id>`
+- CLI 视频导出：`./.venv/Scripts/python.exe -m music_fetch video "https://www.bilibili.com/video/BV1h7C1z6E3c"`（默认 `--format m4a`；`--format mp4` 导出视频，多 P 无 `?p=` 或合集链接自动批量导出全部 MP4；也接受 BV 号、av 号、b23.tv 短链、`?p=N`；需要系统 `ffmpeg`/`ffprobe`）
+- 构建 sidecar：`./.venv/Scripts/python.exe -m PyInstaller --noconfirm --clean packaging/server.spec` → `dist/music-fetch-server/`（约 38MB；必须打包 `music_fetch/library/migrations/*.sql`，并 `collect_submodules("yt_dlp")`，见 spec）
+- Flutter 静态检查：`cd app && /d/flutter-sdk/flutter/bin/flutter analyze`（需设置镜像环境变量，见环境坑）
+- Flutter 测试：`cd app && /d/flutter-sdk/flutter/bin/flutter test`（79 项）
+- Flutter 构建：`cd app && /d/flutter-sdk/flutter/bin/flutter build windows --release`
+- 一键打包绿色包：`powershell -ExecutionPolicy Bypass -File scripts/build_windows.ps1` → `dist/music-fetch-windows-x64.zip`
+- 静态检查 / Lint（Python）：尚未配置（P1）
+
+## 架构（只写从代码里读不出来的）
+
+- 详见 `docs/design/0001-mvp-architecture.md`、`docs/design/0002-bilibili-audio-export.md`、`docs/design/0003-bilibili-video-mp4-export.md` 与 `docs/architecture.md`。
+- `music_fetch/`：`domain/`（Track/StreamInfo/DownloadInfo/MusicSource/SourceError）、`sources/`（7 个适配器 + `HttpSource` 基类 + `registry.py`）、`library/`（Repository + SQLite 迁移）、`service/`（FastAPI 路由/DTO/服务）、`download/`（DownloadManager + 文件名清洗）、`streaming/`（流代理 + Range + 过期重试）、`video/`（`url.py` 链接规范化（单条/多 P/合集）/ `resolver.py` yt-dlp 匿名解析（含视频流候选与 flat 列表）/ `downloader.py` httpx 白名单下载（`MediaStreamDownloader`）/ `tools.py` ffmpeg+ffprobe 封装与校验 / `pipelines.py` 音轨/视频导出流水线策略 / `manager.py` 导出任务状态机与批量）、`cli/`。
+- 业务层只依赖 `MusicSource` 抽象，不直接依赖具体站点 HTTP；站点差异封装在适配器内。
+- 视频导出：`VideoExportManager` 只依赖 `VideoUrlNormalizer`、`VideoResolver`、`MediaToolchain`、`MediaStreamDownloader` 抽象，按任务 `format` 分派到 `AudioExportPipeline`/`VideoExportPipeline`；yt-dlp 只在 `YtDlpVideoResolver` 内、ffmpeg 只在 `SystemMediaToolchain` 内调用。任务状态 `pending → resolving → downloading → transcoding → done`（失败 `failed`、取消 `cancelled`），重启时把中断中的任务置 `failed`。批量任务仅 MP4：多 P/合集解析为 `ResolvedPlaylist`，`create_batch` 复用已有记录、新任务同一 `batch_id` 且 `batch_index` 从 1 起；`POST /api/video/exports/batch/{batch_id}/cancel` 取消批次内未完成任务。
+- 各平台免费判定口径与接口细节见设计文档 §4.1；拿不准一律置 `playable/downloadable=False` 并写中文 `unavailable_reason`。
+
+## 与默认习惯不同的约定
+
+- 语言：注释、文档、提交信息用中文；代码标识符用英文。
+- 目录组织：按业务概念划分（如 `sources/`、`library/`、`download/`），不按类型堆砌。
+- 提交信息：`feat|fix|refactor|test|docs|chore: 中文描述`。
+
+## 测试与环境
+
+- 开发库 `data/music.db`、测试库 `data/music_test.db`，跑测试一律连测试库。
+- 源适配器测试用 mock HTTP/fixture，不访问真实站点。
+- Flutter 桌面端需安装 Flutter SDK 与 Visual Studio 的 C++ 桌面开发组件才能构建验证。
+
+## 环境变量
+
+- 根目录维护 `.env`（真实值，禁止提交）与 `.env.example`（键名 + 占位值）；下载目录、数据库路径、可选 API Key（如 Jamendo `client_id`）从环境变量读取。`MUSIC_FETCH_FFMPEG` / `MUSIC_FETCH_FFPROBE` 可覆盖 ffmpeg/ffprobe 可执行文件路径（默认从 PATH 查找）。
+- `.gitignore` 必须包含 `.env` 与 `data/`。
+
+## 边界：这些事动手前先问我
+
+- 改数据库 schema、删列、跑迁移脚本
+- 改 CI、部署脚本、Dockerfile、升级依赖大版本
+- 删除或修改公共 API 契约（含 `MusicSource` 接口）
+- 涉及密钥、支付、用户隐私数据的代码
+- 引入新依赖（先说明理由和一两个替代方案）
+
+## 需求与设计门禁（新功能 / 大改）
+
+必须按顺序走完，不得跳步：需求分析（联网调研）→ 评审并定稿 `docs/requirements.md` → 方案调研（2~3 候选方案及取舍，由我敲定）→ 写设计文档 `docs/design/NNNN-*.md` → 全部确认后才编码。
+需求或方案要变时先停下重新对齐，不擅自改方向。小改动（bug 修复、文案、样式微调）不走此流程。
+
+## 工作方式：小步迭代
+
+- 一次只推进一个工作项，交付并验证一个可运行增量后再做下一个。
+- DoD：测试通过 + 新逻辑有测试 + lint/类型检查无新增问题 + 改动不超范围。
+- 每个增量汇报三件事：做了什么、怎么验证的、剩什么风险或待办。
+- 范围外问题记入 `BACKLOG.md`，不顺手修；需求有多个合理解释时列选项让我选。
+
+## 文档地图
+
+- `README.md`：项目是什么、怎么跑。
+- `BACKLOG.md`：当前状态与待办，每次会话先读。
+- `docs/requirements.md`：定稿需求与 AC。
+- `docs/design/NNNN-*.md`：功能设计；`docs/architecture.md`：模块与数据流；`docs/adr/NNNN-*.md`：重大决策。
+
+## 环境坑
+
+- Windows 11 + Git Bash，工作区路径含中文，命令与路径要加引号并注意 UTF-8。
+- Python 3.12 可用；**Flutter SDK 已装在 `D:\flutter-sdk\flutter`（不在 PATH，命令用 `/d/flutter-sdk/flutter/bin/flutter`）**；Flutter 3.50 模板改用 `material_ui` 包（`package:material_ui/material_ui.dart`，旧的 `package:flutter/material.dart` 已弃用）；Material 自带 `SearchController`，导入本项目 `SearchController` 时需 `hide SearchController`。
+- 国内镜像：Flutter 命令前设置 `PUB_HOSTED_URL=https://pub.flutter-io.cn`、`FLUTTER_STORAGE_BASE_URL=https://storage.flutter-io.cn`（不设时 pub get 会卡很久）。
+- Visual Studio Build Tools 2022（C++ 桌面工作负载）已于 2026-12-20 通过 winget 安装，`flutter doctor` 显示 Windows 桌面构建可用（maven.google.com / github.com 网络检测仍会报超时，不影响 Windows 构建）。
+- 开发模式运行 Flutter 应用可用 `MUSIC_FETCH_SIDECAR_CMD`（如 `"<venv>/python.exe" -m music_fetch serve`，支持双引号包路径）+ `MUSIC_FETCH_SIDECAR_CWD`（music-fetch 根目录）；发布版自动使用 `<exe目录>\sidecar\music-fetch-server.exe`。
+- **Flutter Windows 构建不能直接在工作区中文路径下进行**：MSBuild 自定义生成读取 `app.dill` 时会把中文路径转乱码（`Unable to read file`）；CMake 还会把目录联接（junction）解析回真实中文路径，所以联接无效。`scripts/build_windows.ps1` 的做法是：路径含非 ASCII 时把 `app/` 复制到 `%TEMP%\music-fetch-build\app` 构建再拷回 `app/build/windows/x64/runner/Release`。手工构建同理（robocopy 后 `flutter build windows --release`）。
+- PyInstaller `--windowed` 的 sidecar 没有控制台，排障看 `<data_dir>/logs/sidecar.log`；`packaging/server.spec` 的 `datas` 必须包含 `music_fetch/library/migrations`，否则启动报 `no such table: downloads`。
+- **Flutter 用 `Process.start` 拉起 sidecar 后必须持续消费 stdout/stderr**（`SidecarManager._attachOutputDrain`）：不读管道会写满阻塞子进程事件循环，表现为搜索后 sidecar 无响应；控制台尾部同时作为失败页日志兜底。
+- `scripts/build_windows.ps1` 需保留 UTF-8 BOM（PowerShell 5.1 才能正确解析中文）；脚本输出中文在重定向日志里可能显示乱码，不影响执行。
+- Flutter 启动 sidecar 时传 `--parent-pid`，Python 端父进程看门狗每 0.5s 检查父进程，应用退出/崩溃后 sidecar 自动退出（`parent_watch.py`）；正常退出时 `SidecarManager.dispose` 也会直接 kill 子进程，不会留孤儿服务。
+- 测试里 `AppController(autoStart: false, audioBackend: FakeAudioBackend())` + `attachClientForTest(ApiClient(..., httpClient: MockClient(...)))` 即可脱离真实 sidecar；组件测试里不要用 `pumpAndSettle` 等待下载轮询（定时器不会停）。
+- Internet Archive / Openverse 本机网络不可达；Audius、ccMixter、网易云、QQ 音乐、酷狗、酷我、咪咕搜索可达；Jamendo 需免费 `client_id`。
+- **ffmpeg 封装输出的临时文件以 `.part` 结尾时必须显式 `-f mp4`**，否则 ffmpeg 无法按扩展名推断容器格式，报 `Error opening output files: Invalid argument`。
+- 视频导出依赖系统 `ffmpeg`/`ffprobe`（不随绿色包分发）；缺失时 `/api/video/tools` 返回 `ready=false` 与中文提示，「视频」页显示横幅并禁用导出，创建任务返回 409 `FFMPEG_NOT_AVAILABLE`。
+- PyInstaller 打包 yt-dlp 必须在 `packaging/server.spec` 的 `hiddenimports` 里 `collect_submodules("yt_dlp")`（提取器按模块名动态加载）；加入后 sidecar 约 38MB、zip 约 34MB。
+- yt-dlp 固定在 `2026.12.12`，选项里禁止出现 cookies/cookiesfrombrowser/cookiefile/账号参数；音视频下载地址域名白名单在 `video/downloader.py`（`bilivideo.com`/`bilivideo.cn`/`akamaized.net`/`acgvideo.com`/`mountaintoys.cn`，其中 `mountaintoys.cn` 是 B 站自有 PCDN 域名）。选流函数在 `pipelines.py`：候选视频流按 `(min(w,h), w*h, AVC 优先, 码率)` 降序、音轨按码率降序，各自取第一条白名单内的流，最高画质/码率落在未知 CDN 上时回退到较低档白名单流；全部不在白名单内才失败。视频流只收 avc1/hev1/hvc1（忽略 av01/FLV），ffmpeg 用 `-c copy` 合并，HEVC 加 `-tag:v hvc1`，产物经 `inspect_mp4` 校验（恰好一条 H.264/HEVC 视频流 + 一条 AAC 音轨 + 时长误差 ≤1000ms）。
+- Flutter 测试注意：存在活跃导出任务（pending/resolving/downloading/transcoding）时控制器会起 600ms 轮询定时器，组件测试不要用 `pumpAndSettle` 等它结束，用 `pump(Duration)` 并在结束前让任务进入终态或调用 `app.dispose`。
+- UI 主题集中在 `app/lib/app.dart` 的 `_buildTheme`；四个页面统一 `Center + ConstrainedBox(maxWidth: 1040)` 保持切换时左边缘对齐。给按钮/标签/导航设置自定义 `TextStyle` 时要基于 `textTheme`（`text.labelLarge` 等）保留 `fontFamily`，否则测试环境会落到 Ahem 字体显示成方块。
+- 中文字体：`ThemeData` 显式设置 `fontFamily: 'Microsoft YaHei UI'` + `fontFamilyFallback: ['Microsoft YaHei', 'Segoe UI', 'sans-serif']`。不指定时 Flutter Windows 的中文回退字体会落到黑体/Noto 一类，字形观感与 Windows 界面不一致（标题偏细、笔画显得异常）。
+- 打开本地目录由 Flutter 端 `app/lib/core/folder_opener.dart` 的 `FolderOpener`/`WindowsFolderOpener` 负责（`explorer.exe` 打开目录、`explorer.exe /select, <文件>` 定位文件）；`AppController` 构造可注入 `folderOpener`，组件测试用 `FakeFolderOpener`；曲库页与视频页已完成导出记录的「在本地目录打开」按钮都走 `revealFile` 定位文件。删除下载/导出文件按数据库记录里的 `file_path` 执行，不校验当前下载目录。
+- 「本地」页在 Flutter 端扫描下载目录（`core/local_music_scanner.dart` 的 `LocalMusicScanner`/`IoLocalMusicScanner`，测试用 `FakeLocalMusicScanner`），只通过 `GET /api/settings` 取当前 `download_dir`；只列顶层目录、不递归子目录。
+- 播放性能：audioplayers 6.8.1 默认 `FramePositionUpdater` 每帧经平台通道查询进度（约 60 次/秒），`AudioplayersBackend` 构造时改用 `TimerPositionUpdater`（250ms）；`PlayerController` 对重复的进度/时长/播放状态事件不重复通知。搜索/曲库/本地页用 `context.select<PlayerController, PlaybackSelection>` 只订阅「当前曲目 + 播放状态」，进度变化只刷新底部 `PlayerBar`，不要在列表页用 `context.watch<PlayerController>()`。
+- 单实例：`app/windows/runner/main.cpp` 在创建窗口前用命名互斥量 `Local\MusicFetchApp_SingleInstance` 检查，第二实例会尝试 `FindWindowW` 激活/恢复已有窗口（按窗口类 `FLUTTER_RUNNER_WIN32_WINDOW` + 标题 `music_fetch_app`）后直接退出，不会拉起第二个 sidecar；进程退出时系统自动释放互斥量。runner 使用 `/W4 /WX` 且未开 `/utf-8`，`main.cpp` 新增注释保持 ASCII，改 runner 后需重新执行构建脚本。

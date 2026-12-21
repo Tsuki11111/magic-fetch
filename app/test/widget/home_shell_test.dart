@@ -1,0 +1,105 @@
+import 'dart:io';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:music_fetch_app/app.dart';
+import 'package:music_fetch_app/core/app_controller.dart';
+import 'package:provider/provider.dart';
+
+import '../helpers/fakes.dart';
+import '../helpers/test_app.dart';
+
+void main() {
+  testWidgets('就绪后展示导航栏、五个页面与底部播放条', (tester) async {
+    final app = createTestApp((request) async {
+      final path = request.url.path;
+      if (path == '/api/sources') {
+        return jsonResponse([
+          {
+            'name': 'netease',
+            'display_name': '网易云音乐',
+            'is_public_licensed': false,
+            'enabled': true,
+          },
+          {
+            'name': 'audius',
+            'display_name': 'Audius',
+            'is_public_licensed': true,
+            'enabled': true,
+          },
+        ]);
+      }
+      if (path == '/api/library') return jsonResponse({'items': [], 'total': 0});
+      if (path == '/api/downloads') return jsonResponse({'items': []});
+      if (path == '/api/video/tools') return jsonResponse(videoToolsJson());
+      if (path == '/api/video/exports') return jsonResponse({'items': []});
+      if (path == '/api/settings') {
+        return jsonResponse({'download_dir': 'C:/dl', 'data_dir': 'C:/data'});
+      }
+      return jsonResponse({'error': {'code': 'NOT_FOUND', 'message': '接口不存在'}}, statusCode: 404);
+    }, musicScanner: FakeLocalMusicScanner());
+    addTearDown(app.dispose);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppController>.value(
+        value: app,
+        child: const MusicFetchApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.text('搜索'), findsWidgets);
+    expect(find.text('曲库'), findsWidgets);
+    expect(find.text('本地'), findsWidgets);
+    expect(find.text('视频'), findsWidgets);
+    expect(find.text('设置'), findsWidgets);
+    expect(find.textContaining('未在播放'), findsOneWidget);
+    // 搜索页来源筛选已加载
+    expect(find.widgetWithText(FilterChip, '网易云音乐'), findsOneWidget);
+    expect(find.widgetWithText(FilterChip, 'Audius'), findsOneWidget);
+
+    await tester.tap(find.text('曲库').first);
+    await tester.pumpAndSettle();
+    expect(find.text('曲库还是空的，去「搜索」页搜首歌吧'), findsOneWidget);
+
+    await tester.tap(find.text('本地').first);
+    await tester.pumpAndSettle();
+    expect(find.text('本地音乐'), findsOneWidget);
+    expect(find.text('下载目录里还没有音乐文件'), findsOneWidget);
+
+    await tester.tap(find.text('视频').first);
+    await tester.pumpAndSettle();
+    expect(find.text('还没有导出记录，粘贴一个 B 站视频链接或合集链接开始导出吧'), findsOneWidget);
+    expect(find.text('粘贴 B 站视频链接、BV 号、b23.tv 短链或合集链接'), findsOneWidget);
+
+    await tester.tap(find.text('设置').first);
+    await tester.pumpAndSettle();
+    expect(find.text('下载目录'), findsOneWidget);
+    expect(find.text('C:/dl'), findsOneWidget);
+    expect(find.widgetWithText(SwitchListTile, '网易云音乐'), findsOneWidget);
+  });
+
+  testWidgets('服务启动失败时展示错误与重试按钮', (tester) async {
+    final devCommand = Platform.environment['MUSIC_FETCH_SIDECAR_CMD'];
+    if (devCommand != null && devCommand.isNotEmpty) {
+      return;
+    }
+    final app = AppController(audioBackend: FakeAudioBackend(), autoStart: true);
+    addTearDown(app.dispose);
+    await tester.runAsync(() async {
+      await app.start();
+    });
+    expect(app.status, AppStatus.failed);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppController>.value(
+        value: app,
+        child: const MusicFetchApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('本地服务启动失败'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, '重试'), findsOneWidget);
+  });
+}

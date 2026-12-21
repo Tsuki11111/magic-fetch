@@ -1,0 +1,182 @@
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from music_fetch.config import AppConfig
+from music_fetch.domain.errors import SourceTimeoutError
+from music_fetch.sources.registry import SourceRegistry
+from music_fetch.service.app import create_app
+from tests.helpers import FakeSource, make_track
+
+TOKEN = "test-token"
+HEADERS = {"X-Music-Fetch-Token": TOKEN}
+
+
+@pytest.fixture
+def client_factory(tmp_path: Path):
+    def _factory(sources, **kwargs):
+        registry = SourceRegistry()
+        for source in sources:
+            registry.register(source)
+        config = AppConfig(data_dir=tmp_path / "data", token=TOKEN)
+        app = create_app(config, registry=registry, **kwargs)
+        return TestClient(app)
+
+    return _factory
+
+
+def test_health_needs_no_token(client_factory) -> None:
+    with client_factory([]) as client:
+        response = client.get("/api/health")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "ok"
+    assert body["version"]
+
+
+def test_other_endpoints_require_token(client_factory) -> None:
+    with client_factory([]) as client:
+        assert client.get("/api/sources").status_code == 401
+        assert client.get("/api/sources").json()["error"]["code"] == "UNAUTHORIZED"
+        assert client.get("/api/sources", headers={"X-Music-Fetch-Token": "wrong"}).status_code == 401
+        assert client.get("/api/sources", headers=HEADERS).status_code == 200
+
+
+def test_search_isolates_source_failure_and_persists(client_factory) -> None:
+    good = FakeSource("good", "Good", tracks=[make_track("good", "1", title="晴天")])
+    bad = FakeSource("bad", "Bad", error=SourceTimeoutError("请求音源超时，请稍后重试"))
+    with client_factory([good, bad], per_source_timeout=0.5) as client:
+        response = client.get("/api/search", params={"q": "晴天", "limit": 5}, headers=HEADERS)
+        assert response.status_code == 200
+        body = response.json()
+        assert [item["title"] for item in body["items"]] == ["晴天"]
+        assert body["items"][0]["id"] > 0
+        assert body["failures"] == [{"source": "bad", "message": "请求音源超时，请稍后重试"}]
+
+        # 重复搜索不产生重复行
+        client.get("/api/search", params={"q": "晴天"}, headers=HEADERS)
+        library = client.get("/api/library", headers=HEADERS).json()
+        assert library["total"] == 1
+
+        # sources 过滤参数
+        filtered = client.get(
+            "/api/search", params={"q": "晴天", "sources": "good"}, headers=HEADERS
+        ).json()
+        assert filtered["failures"] == []
+        assert len(filtered["items"]) == 1
+
+
+def test_source_toggle_affects_search(client_factory) -> None:
+    good = FakeSource("good", "Good", tracks=[make_track("good", "1")])
+    bad = FakeSource("bad", "Bad", error=SourceTimeoutError("超时"))
+    with client_factory([good, bad]) as client:
+        response = client.patch("/api/sources/bad", json={"enabled": False}, headers=HEADERS)
+        assert response.status_code == 200
+        assert response.json()["enabled"] is False
+
+        sources = client.get("/api/sources", headers=HEADERS).json()
+        assert {item["name"]: item["enabled"] for item in sources} == {
+            "good": True,
+            "bad": False,
+        }
+
+        result = client.get("/api/search", params={"q": "x"}, headers=HEADERS).json()
+        assert result["failures"] == []
+        assert bad.search_calls == []
+        assert good.search_calls == [("x", 20)]
+
+        missing = client.patch("/api/sources/nope", json={"enabled": True}, headers=HEADERS)
+        assert missing.status_code == 404
+        assert missing.json()["error"]["code"] == "SOURCE_NOT_FOUND"
+
+
+def test_library_filters_and_download_status(client_factory, tmp_path: Path) -> None:
+    tracks = [
+        make_track("good", "1", title="晴天", artist="周杰伦"),
+        make_track("good", "2", title="稻香", artist="周杰伦"),
+        make_track("good", "3", title="Lofi", artist="DJ"),
+    ]
+    good = FakeSource("good", "Good", tracks=tracks)
+    with client_factory([good]) as client:
+        client.get("/api/search", params={"q": "周杰伦"}, headers=HEADERS)
+
+        all_items = client.get("/api/library", headers=HEADERS).json()
+        assert all_items["total"] == 3
+
+        by_query = client.get("/api/library", params={"q": "晴天"}, headers=HEADERS).json()
+        assert by_query["total"] == 1 and by_query["items"][0]["title"] == "晴天"
+
+        by_source = client.get("/api/library", params={"source": "good"}, headers=HEADERS).json()
+        assert by_source["total"] == 3
+
+        # 通过仓储模拟一个已完成下载
+        ctx = client.app.state.ctx
+        repository = ctx.repository
+        records, _ = repository.list_tracks()
+        track_id = next(item.id for item in records if item.title == "晴天")
+        file_path = tmp_path / "晴天.mp3"
+        file_path.write_bytes(b"audio")
+        task = repository.create_download(track_id)
+        repository.update_download(task.id, status="done", file_path=str(file_path))
+
+        downloaded = client.get(
+            "/api/library", params={"status": "downloaded"}, headers=HEADERS
+        ).json()
+        assert downloaded["total"] == 1
+        assert downloaded["items"][0]["downloaded"] is True
+        assert downloaded["items"][0]["download_status"] == "done"
+        assert downloaded["items"][0]["local_path"] == str(file_path)
+
+        not_downloaded = client.get(
+            "/api/library", params={"status": "not_downloaded"}, headers=HEADERS
+        ).json()
+        assert not_downloaded["total"] == 2
+
+        paged = client.get(
+            "/api/library", params={"page": 1, "page_size": 2}, headers=HEADERS
+        ).json()
+        assert paged["total"] == 3 and len(paged["items"]) == 2
+
+
+def test_settings_get_and_update(client_factory, tmp_path: Path) -> None:
+    with client_factory([]) as client:
+        initial = client.get("/api/settings", headers=HEADERS).json()
+        assert initial["data_dir"] == str((tmp_path / "data").resolve())
+        assert initial["download_dir"].endswith("downloads")
+
+        target = tmp_path / "my-music"
+        updated = client.put(
+            "/api/settings", json={"download_dir": str(target)}, headers=HEADERS
+        )
+        assert updated.status_code == 200
+        assert updated.json()["download_dir"] == str(target.resolve())
+        assert target.is_dir()
+
+        fetched = client.get("/api/settings", headers=HEADERS).json()
+        assert fetched["download_dir"] == str(target.resolve())
+
+        empty = client.put("/api/settings", json={"download_dir": "   "}, headers=HEADERS)
+        assert empty.status_code == 400
+        assert empty.json()["error"]["code"] == "INVALID_REQUEST" or empty.json()["error"]["code"] == "INVALID_DOWNLOAD_DIR"
+
+        blocking_file = tmp_path / "a-file"
+        blocking_file.write_text("x", encoding="utf-8")
+        invalid = client.put(
+            "/api/settings", json={"download_dir": str(blocking_file)}, headers=HEADERS
+        )
+        assert invalid.status_code == 400
+        assert invalid.json()["error"]["code"] == "INVALID_DOWNLOAD_DIR"
+
+
+def test_validation_and_not_found_error_envelopes(client_factory) -> None:
+    with client_factory([]) as client:
+        bad_body = client.patch(
+            "/api/sources/good", json={"enabled": "not-a-bool"}, headers=HEADERS
+        )
+        assert bad_body.status_code == 422
+        assert bad_body.json()["error"]["code"] == "INVALID_REQUEST"
+
+        missing = client.get("/api/does-not-exist", headers=HEADERS)
+        assert missing.status_code == 404
+        assert missing.json()["error"]["code"] == "NOT_FOUND"

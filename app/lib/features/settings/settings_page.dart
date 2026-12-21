@@ -1,0 +1,285 @@
+import 'dart:async';
+
+import 'package:file_selector/file_selector.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/api_client.dart';
+import '../../core/app_controller.dart';
+import '../../core/models.dart';
+
+class SettingsPage extends StatefulWidget {
+  const SettingsPage({super.key});
+
+  @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  SettingsDto? _settings;
+  String? _error;
+  bool _loading = true;
+  bool _saving = false;
+  bool _requested = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_requested) {
+      _requested = true;
+      unawaited(_load());
+    }
+  }
+
+  Future<void> _load() async {
+    final app = context.read<AppController>();
+    final api = app.client;
+    if (api == null) {
+      setState(() {
+        _loading = false;
+        _error = '本地服务未就绪';
+      });
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final settings = await api.getSettings();
+      if (!mounted) return;
+      setState(() {
+        _settings = settings;
+        _loading = false;
+      });
+      if (app.sources.isEmpty) unawaited(app.loadSources());
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.message;
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _pickDownloadDir() async {
+    final app = context.read<AppController>();
+    final api = app.client;
+    if (api == null) return;
+    final String? path = await getDirectoryPath(confirmButtonText: '选择此目录');
+    if (path == null || !mounted) return;
+    setState(() => _saving = true);
+    try {
+      final updated = await api.updateSettings(path);
+      if (!mounted) return;
+      setState(() {
+        _settings = updated;
+        _saving = false;
+      });
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('下载目录已更新')));
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('设置失败：${e.message}')));
+    }
+  }
+
+  Future<void> _openDownloadDir() async {
+    final path = _settings?.downloadDir;
+    if (path == null) return;
+    final app = context.read<AppController>();
+    final ok = await app.folderOpener.openDirectory(path);
+    if (!mounted || ok) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('无法打开本地目录，请检查下载目录是否存在')),
+    );
+  }
+
+  Future<void> _toggleSource(String name, bool enabled) async {
+    final app = context.read<AppController>();
+    final ok = await app.setSourceEnabled(name, enabled);
+    if (!mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(app.sourcesError ?? '保存失败')),
+      );
+    }
+  }
+
+  Widget _sectionTitle(ThemeData theme, String title) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 22, bottom: 10, left: 4),
+      child: Text(title, style: theme.textTheme.titleMedium),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppController>();
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1040),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(24, 20, 24, 28),
+          children: [
+            Text('设置', style: theme.textTheme.headlineSmall),
+            const SizedBox(height: 4),
+            Text(
+              '下载目录、内置音源与使用说明',
+              style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+            _sectionTitle(theme, '存储'),
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    contentPadding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+                    leading: const _TileIcon(icon: Icons.folder_rounded),
+                    title: const Text('下载目录', style: TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        _loading ? '加载中…' : (_settings?.downloadDir ?? _error ?? '未知'),
+                        style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
+                      ),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_saving)
+                          const Padding(
+                            padding: EdgeInsets.only(right: 8),
+                            child: SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          ),
+                        OutlinedButton.icon(
+                          onPressed: (_saving || _loading) ? null : _pickDownloadDir,
+                          icon: const Icon(Icons.drive_folder_upload_outlined, size: 18),
+                          label: const Text('选择目录'),
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton.icon(
+                          onPressed: (_loading || _settings == null) ? null : _openDownloadDir,
+                          icon: const Icon(Icons.folder_open_rounded, size: 18),
+                          label: const Text('打开本地目录'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Divider(height: 1, indent: 14, endIndent: 14),
+                  ListTile(
+                    contentPadding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+                    leading: const _TileIcon(icon: Icons.storage_rounded),
+                    title: const Text('数据目录（数据库与日志）', style: TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        _settings?.dataDir ?? '-',
+                        style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
+                      ),
+                    ),
+                  ),
+                  if (_error != null) ...[
+                    const Divider(height: 1, indent: 14, endIndent: 14),
+                    ListTile(
+                      contentPadding: const EdgeInsets.fromLTRB(14, 4, 8, 4),
+                      leading: Icon(Icons.error_outline_rounded, color: scheme.error),
+                      title: Text(_error!, style: TextStyle(color: scheme.error)),
+                      trailing: TextButton(onPressed: _load, child: const Text('重试')),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            _sectionTitle(theme, '音源'),
+            Card(
+              child: Column(
+                children: [
+                  if (app.sources.isEmpty)
+                    ListTile(
+                      contentPadding: const EdgeInsets.fromLTRB(14, 4, 8, 4),
+                      leading: const _TileIcon(icon: Icons.music_off_rounded),
+                      title: Text(app.sourcesError ?? '暂无音源数据'),
+                      trailing: TextButton(
+                        onPressed: () => app.loadSources(),
+                        child: const Text('刷新'),
+                      ),
+                    ),
+                  for (var i = 0; i < app.sources.length; i++) ...[
+                    if (i > 0) const Divider(height: 1, indent: 14, endIndent: 14),
+                    SwitchListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+                      secondary: _TileIcon(
+                        icon: app.sources[i].isPublicLicensed
+                            ? Icons.public_rounded
+                            : Icons.music_note_rounded,
+                      ),
+                      title: Text(
+                        app.sources[i].displayName,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        '${app.sources[i].isPublicLicensed ? '公开授权源' : '平台适配器'} · ${app.sources[i].name}',
+                        style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
+                      ),
+                      value: app.sources[i].enabled,
+                      onChanged: (value) => _toggleSource(app.sources[i].name, value),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            _sectionTitle(theme, '说明与免责声明'),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.shield_outlined, size: 20, color: scheme.primary),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '本软件仅限个人学习研究使用；请遵守所在地法律与音乐平台条款，下载内容不得传播、商用或公开分享。\n\n'
+                        'VIP/付费、仅试听片段等内容会标记为不可试听/不可下载，本软件不做任何绕过。'
+                        '公开授权源（Audius、ccMixter）的曲目请遵守其 CC 等授权条款。',
+                        style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant, height: 1.6),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TileIcon extends StatelessWidget {
+  const _TileIcon({required this.icon});
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: 38,
+      height: 38,
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Icon(icon, size: 20, color: scheme.onPrimaryContainer),
+    );
+  }
+}

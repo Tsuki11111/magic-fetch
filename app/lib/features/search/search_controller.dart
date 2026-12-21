@@ -1,0 +1,115 @@
+/// 搜索页状态：关键词、来源筛选、结果与失败源。
+library;
+
+import 'package:flutter/foundation.dart';
+
+import '../../core/api_client.dart';
+import '../../core/app_controller.dart';
+import '../../core/models.dart';
+
+class SearchController extends ChangeNotifier {
+  SearchController(this._app);
+
+  final AppController _app;
+
+  bool loading = false;
+  bool hasSearched = false;
+  String keyword = '';
+  String? error;
+  List<TrackDto> items = const [];
+  List<SourceFailureDto> failures = const [];
+
+  /// 为空表示使用全部已启用源（由服务端决定）。
+  final Set<String> selectedSources = <String>{};
+
+  bool _disposed = false;
+  int _requestSeq = 0;
+
+  bool get hasSourceFilter => selectedSources.isNotEmpty;
+
+  Future<void> search(String rawKeyword) async {
+    final trimmed = rawKeyword.trim();
+    if (trimmed.isEmpty) return;
+    final api = _app.client;
+    if (api == null) {
+      error = '本地服务未就绪，请稍候重试';
+      _safeNotify();
+      return;
+    }
+    final seq = ++_requestSeq;
+    keyword = trimmed;
+    loading = true;
+    error = null;
+    _safeNotify();
+    try {
+      final result = await api.search(
+        trimmed,
+        sources: selectedSources.isEmpty ? null : selectedSources.toList(),
+      );
+      if (seq != _requestSeq || _disposed) return;
+      items = result.items;
+      failures = result.failures;
+    } on ApiException catch (e) {
+      if (seq != _requestSeq || _disposed) return;
+      error = e.message;
+      items = const [];
+      failures = const [];
+    }
+    loading = false;
+    hasSearched = true;
+    _safeNotify();
+  }
+
+  void toggleSource(String name) {
+    if (!selectedSources.remove(name)) {
+      selectedSources.add(name);
+    }
+    _safeNotify();
+  }
+
+  void clearSourceFilter() {
+    if (selectedSources.isEmpty) return;
+    selectedSources.clear();
+    _safeNotify();
+  }
+
+  /// 用按曲目汇总的最新下载记录刷新结果行的已下载/下载状态。
+  void applyLatestDownloads(Map<int, DownloadDto> latestByTrack) {
+    if (items.isEmpty) return;
+    var changed = false;
+    final updated = items.map((item) {
+      final latest = latestByTrack[item.id];
+      final bool downloaded;
+      final String? status;
+      if (latest == null) {
+        downloaded = false;
+        status = null;
+      } else if (latest.isDone && latest.filePath != null) {
+        downloaded = true;
+        status = 'done';
+      } else {
+        downloaded = false;
+        status = latest.status;
+      }
+      if (item.downloaded == downloaded && item.downloadStatus == status) {
+        return item;
+      }
+      changed = true;
+      return item.copyWithDownloadState(downloaded: downloaded, downloadStatus: status);
+    }).toList();
+    if (changed) {
+      items = updated;
+      _safeNotify();
+    }
+  }
+
+  void _safeNotify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+}
