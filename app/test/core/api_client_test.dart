@@ -216,6 +216,12 @@ void main() {
         if (path == '/api/video/exports/5/file' && request.method == 'DELETE') {
           return jsonResponse({'removed': true});
         }
+        if (path == '/api/video/exports/5' && request.method == 'DELETE') {
+          return jsonResponse({'removed': true});
+        }
+        if (path == '/api/video/exports/cleanup' && request.method == 'POST') {
+          return jsonResponse({'removed': 2});
+        }
         if (path == '/api/video/exports/batch' && request.method == 'POST') {
           return jsonResponse({
             'batch_id': 'b1',
@@ -286,6 +292,21 @@ void main() {
     expect(requests[10].method, 'POST');
     expect(requests[10].url.path, '/api/video/exports/batch/b1/cancel');
     expect(cancelledBatch.map((item) => item.status), ['cancelled', 'cancelled']);
+
+    await client.deleteVideoExport(5);
+    expect(requests[11].method, 'DELETE');
+    expect(requests[11].url.path, '/api/video/exports/5');
+    expect(requests[11].url.queryParameters['delete_file'], '0');
+
+    await client.deleteVideoExport(5, deleteFile: true);
+    expect(requests[12].method, 'DELETE');
+    expect(requests[12].url.path, '/api/video/exports/5');
+    expect(requests[12].url.queryParameters['delete_file'], '1');
+
+    final removedCount = await client.clearFinishedVideoExports();
+    expect(requests[13].method, 'POST');
+    expect(requests[13].url.path, '/api/video/exports/cleanup');
+    expect(removedCount, 2);
     client.close();
   });
 

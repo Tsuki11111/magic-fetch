@@ -2,7 +2,11 @@
 
 ## 当前状态
 
-- 阶段：**M1–M7 + v1.1 视频音频导出 + v1.3 + v1.4 + 播放卡顿修复 + 单实例 + 白名单修复 + 视频页定位 + 风控提示 + v1.5 B 站视频 MP4 导出与多 P/合集批量 已完成**（2026-12-21；Python 端 222 项测试、Flutter 79 项测试通过，`flutter analyze` 0 问题；`scripts/build_windows.ps1` 一键产出 `dist/music-fetch-windows-x64.zip` 约 35.3MB，已覆盖部署 `D:\MusicFetch` 并启动健康检查通过）
+- 阶段：**M1–M7 + v1.1 视频音频导出 + v1.3 + v1.4 + 播放卡顿修复 + 单实例 + 白名单修复 + 视频页定位 + 风控提示 + v1.5 B 站视频 MP4 导出与多 P/合集批量 + 视频导出记录删除/清理 已完成**（2026-12-22；Python 端 227 项测试、Flutter 86 项测试通过，`flutter analyze` 0 问题；`scripts/build_windows.ps1` 一键产出 `dist/music-fetch-windows-x64.zip` 约 35.3MB（37,045,219 字节），已覆盖部署 `D:\MusicFetch` 并启动健康检查通过）
+- 导出记录删除/清理已完成（v1.5 体验补丁，2026-12-22）：
+  - 后端：`VideoExportManager.delete_export(id, delete_file=False)`（进行中任务先取消再删记录；`delete_file=True` 同时删除本地文件，文件删除失败保留记录并报 500 `FILE_DELETE_FAILED`）、`clear_finished_exports()`（只清理 failed/cancelled 及 done 但 file_path 为空或磁盘文件不存在的记录，不删除本地文件）；API `DELETE /api/video/exports/{export_id}?delete_file=0|1`（返回 `{"removed": true}`，不存在 404 `VIDEO_EXPORT_NOT_FOUND`）、`POST /api/video/exports/cleanup`（返回 `{"removed": n}`）；
+  - Flutter：导出记录每行新增「删除导出记录」按钮（有本地文件时弹窗可选「仅删记录」/「一起删除」，进行中任务提示会先取消）；「导出记录」标题栏新增「清理记录」按钮（确认弹窗说明不会删除任何本地文件，完成后提示清理条数）；控制器新增 `deleteExport` / `clearFinishedExports`，`ApiClient` 新增 `deleteVideoExport` / `clearFinishedVideoExports`；
+  - 验证：`test_manager` 新增 4 项（pending 删除、done 记录保留/删除文件、下载中删除并清理临时文件、清理记录范围与保留有文件/活跃记录），`test_video_api` 新增 1 项（删除记录、带文件删除、404/401、cleanup 数量与 401），全量 227 passed；Flutter 新增 api_client/controller/widget 共 7 项测试，86 项通过、`flutter analyze` 0 问题；冻结 sidecar 冒烟（cleanup 空库返回 `{"removed": 0}`、删除不存在记录 404、OpenAPI 含新路由）通过；重建 35.3MB 绿色包并覆盖部署 `D:\MusicFetch`，启动健康检查 ok
 - v1.5 已完成：**B 站视频 MP4 导出与多 P/合集批量**——需求 `docs/requirements.md` v1.5 §5.10、AC-12；设计 `docs/design/0003-bilibili-video-mp4-export.md`（方案 A 演进现有管线）已确认并实现：
   - Python：迁移 0003 扩展 `video_exports`（`format`/`batch_id`/`batch_index`/`video_codec`/`video_width`/`video_height`/`video_bitrate_kbps`）；`video/` 新增 `pipelines.py`（`AudioExportPipeline`/`VideoExportPipeline`），`resolver.py` 支持视频流筛选排序、多 P/公开合集 flat 列表，`url.py` 支持合集链接并拒绝空间/系列/收藏夹，`tools.py` 新增 `mux_to_mp4`/`inspect_mp4`；API 新增 `POST /api/video/exports/batch`、`POST /api/video/exports/batch/{batch_id}/cancel`、`/api/video/exports` 支持 `format`、`/api/video/resolve` 返回单条/多 P/合集预览且合集 >50 报 422；CLI `video --format m4a|mp4`（多 P/合集逐条进度与汇总）；
   - Flutter：「视频」页单条画质 chip + 导出 m4a/导出 mp4 双按钮、多 P/合集卡片与「导出 m4a（P1）」/「导出全部 MP4 (N)」、导出记录格式/清晰度/批次标签、批次汇总条与「取消整批」、mp4 状态文案「合并中…」；
@@ -68,3 +72,4 @@
 - [x] 视频页导出文件定位：视频页已完成且有文件的导出记录新增「在本地目录打开」按钮（`explorer.exe /select,` 定位 `.m4a`，与曲库页/本地页一致，失败提示无法打开本地目录）；Flutter 71 项测试通过、analyze 0 问题（2026-12-21）
 - [x] 风控/限流错误提示补全：yt-dlp 的 `You have exceeded the rate limit. Try again later`、`Request is blocked by server (412)` 等限流/412 报错原先会原样露出英文；统一映射为中文风控提示，并说明原因（当前网络可能被限流或正在使用代理）与建议（稍后或关闭代理后重试），仍遵守不传 Cookie、不绕过风控的约束。新增 3 项映射测试（Python 168 项通过）；重新打包并部署（2026-12-21）
 - [x] v1.5 B 站视频 MP4 导出与多 P/合集批量：需求（§5.10、AC-12）与设计 0003（方案 A）确认后实现——迁移 0003、`pipelines.py` 双流水线、视频流筛选/多 P/合集解析、`mux_to_mp4`/`inspect_mp4`、批量与整批取消 API、CLI `--format`、Flutter「视频」页双导出按钮/批量卡片/批次条/格式标签；Python 222 项、Flutter 79 项测试通过，真实网络单视频 mp4 E2E + 多 P/合集解析 + 冻结 sidecar 冒烟通过；重建 35.3MB 绿色包并覆盖部署 `D:\MusicFetch`（2026-12-21）
+- [x] 视频导出记录删除与清理：新增单条删除（可选同时删除本地文件，进行中任务先取消）与「清理记录」（失败/已取消/无本地文件记录，不删文件）的 API、控制器与界面；Python 227 项、Flutter 86 项测试通过，重建绿色包并部署验证（2026-12-22）

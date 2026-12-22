@@ -3,7 +3,7 @@
 ## 项目是什么
 
 个人用的音乐搜索聚合、选择性下载与本地曲库播放工具：Python 3.12 负责多源搜索、SQLite 入库与下载，Flutter 负责轻量本地曲库与播放；v1.1 新增 B 站视频音频导出（解析公开视频 → 下载 AAC 音轨 → 系统 ffmpeg 无损封装为纯音频 `.m4a`），v1.5 新增 B 站视频 MP4 导出与多 P/合集批量（DASH 视频流 + AAC 音轨 → ffmpeg `-c copy` 合并 `.mp4`，单次 ≤50 项）。
-当前阶段：M1–M7 + v1.1 + v1.3 本地目录打开/删除修复 + v1.4「本地」页 + 播放卡顿修复 + 单实例限制 + 白名单修复 + 视频页文件定位 + 风控提示 + v1.5 MP4 导出/批量已完成（Python 端 7 个内置音源 + FastAPI 服务/流代理/下载/视频导出/CLI，222 项 pytest；Flutter Windows 应用含 SidecarManager/搜索/曲库/本地/视频/下载/播放器/设置，79 项 flutter test，`flutter analyze` 0 问题；`scripts/build_windows.ps1` 一键打包产出 `dist/music-fetch-windows-x64.zip` 约 35.3MB，解压即可运行）。
+当前阶段：M1–M7 + v1.1 + v1.3 本地目录打开/删除修复 + v1.4「本地」页 + 播放卡顿修复 + 单实例限制 + 白名单修复 + 视频页文件定位 + 风控提示 + v1.5 MP4 导出/批量 + 视频导出记录删除/清理已完成（Python 端 7 个内置音源 + FastAPI 服务/流代理/下载/视频导出/CLI，227 项 pytest；Flutter Windows 应用含 SidecarManager/搜索/曲库/本地/视频/下载/播放器/设置，86 项 flutter test，`flutter analyze` 0 问题；`scripts/build_windows.ps1` 一键打包产出 `dist/music-fetch-windows-x64.zip` 约 35.3MB，解压即可运行）。
 形态：Windows 桌面优先，Flutter Windows 应用 + 随包 Python FastAPI sidecar，打包为可执行程序。
 硬约束：仅限个人学习研究；公开源只对标记可下载的条目开放下载，主流平台适配器只做公开可访问内容，不做 VIP/付费/DRM/验证码绕过。酷狗匿名取流需登录，当前仅元数据适配器。B 站功能只处理匿名公开内容（单视频、多 P 投稿或公开合集，批量仅 MP4 且单次 ≤50 项，不做 UP 主空间/系列/收藏夹/全站抓取），不传 Cookie/账号参数，VIP/付费/充电/登录可见/风控校验内容直接失败并给中文原因，不绕过；音视频下载地址都过域名白名单。
 
@@ -24,14 +24,14 @@
 在项目根目录 `music-fetch/` 下执行（venv 为 `.venv`，Python 3.12.3）：
 
 - 装依赖：`./.venv/Scripts/python.exe -m pip install -r requirements-dev.txt`（含 pytest、pytest-asyncio、pyinstaller；运行时依赖含 `yt-dlp==2026.12.12`）
-- 全部 Python 测试：`./.venv/Scripts/python.exe -m pytest -q`（222 项；适配器/解析/下载测试用 mock，不访问真实站点；ffmpeg 集成测试在本机有 ffmpeg 时运行）
+- 全部 Python 测试：`./.venv/Scripts/python.exe -m pytest -q`（227 项；适配器/解析/下载测试用 mock，不访问真实站点；ffmpeg 集成测试在本机有 ffmpeg 时运行）
 - 本地服务：`./.venv/Scripts/python.exe -m music_fetch serve --port 8765 --token <token>`（`--data-dir` 可写在 `serve` 前或后；默认数据目录 `%LOCALAPPDATA%\music-fetch`，可用环境变量 `MUSIC_FETCH_DATA_DIR` 覆盖；token 也可用 `MUSIC_FETCH_TOKEN`）
 - CLI 搜索：`./.venv/Scripts/python.exe -m music_fetch search "关键词" --limit 5 --sources netease,qqmusic`
 - CLI 下载：`./.venv/Scripts/python.exe -m music_fetch download <track_id>`
 - CLI 视频导出：`./.venv/Scripts/python.exe -m music_fetch video "https://www.bilibili.com/video/BV1h7C1z6E3c"`（默认 `--format m4a`；`--format mp4` 导出视频，多 P 无 `?p=` 或合集链接自动批量导出全部 MP4；也接受 BV 号、av 号、b23.tv 短链、`?p=N`；需要系统 `ffmpeg`/`ffprobe`）
 - 构建 sidecar：`./.venv/Scripts/python.exe -m PyInstaller --noconfirm --clean packaging/server.spec` → `dist/music-fetch-server/`（约 38MB；必须打包 `music_fetch/library/migrations/*.sql`，并 `collect_submodules("yt_dlp")`，见 spec）
 - Flutter 静态检查：`cd app && /d/flutter-sdk/flutter/bin/flutter analyze`（需设置镜像环境变量，见环境坑）
-- Flutter 测试：`cd app && /d/flutter-sdk/flutter/bin/flutter test`（79 项）
+- Flutter 测试：`cd app && /d/flutter-sdk/flutter/bin/flutter test`（86 项）
 - Flutter 构建：`cd app && /d/flutter-sdk/flutter/bin/flutter build windows --release`
 - 一键打包绿色包：`powershell -ExecutionPolicy Bypass -File scripts/build_windows.ps1` → `dist/music-fetch-windows-x64.zip`
 - 静态检查 / Lint（Python）：尚未配置（P1）
@@ -41,7 +41,7 @@
 - 详见 `docs/design/0001-mvp-architecture.md`、`docs/design/0002-bilibili-audio-export.md`、`docs/design/0003-bilibili-video-mp4-export.md` 与 `docs/architecture.md`。
 - `music_fetch/`：`domain/`（Track/StreamInfo/DownloadInfo/MusicSource/SourceError）、`sources/`（7 个适配器 + `HttpSource` 基类 + `registry.py`）、`library/`（Repository + SQLite 迁移）、`service/`（FastAPI 路由/DTO/服务）、`download/`（DownloadManager + 文件名清洗）、`streaming/`（流代理 + Range + 过期重试）、`video/`（`url.py` 链接规范化（单条/多 P/合集）/ `resolver.py` yt-dlp 匿名解析（含视频流候选与 flat 列表）/ `downloader.py` httpx 白名单下载（`MediaStreamDownloader`）/ `tools.py` ffmpeg+ffprobe 封装与校验 / `pipelines.py` 音轨/视频导出流水线策略 / `manager.py` 导出任务状态机与批量）、`cli/`。
 - 业务层只依赖 `MusicSource` 抽象，不直接依赖具体站点 HTTP；站点差异封装在适配器内。
-- 视频导出：`VideoExportManager` 只依赖 `VideoUrlNormalizer`、`VideoResolver`、`MediaToolchain`、`MediaStreamDownloader` 抽象，按任务 `format` 分派到 `AudioExportPipeline`/`VideoExportPipeline`；yt-dlp 只在 `YtDlpVideoResolver` 内、ffmpeg 只在 `SystemMediaToolchain` 内调用。任务状态 `pending → resolving → downloading → transcoding → done`（失败 `failed`、取消 `cancelled`），重启时把中断中的任务置 `failed`。批量任务仅 MP4：多 P/合集解析为 `ResolvedPlaylist`，`create_batch` 复用已有记录、新任务同一 `batch_id` 且 `batch_index` 从 1 起；`POST /api/video/exports/batch/{batch_id}/cancel` 取消批次内未完成任务。
+- 视频导出：`VideoExportManager` 只依赖 `VideoUrlNormalizer`、`VideoResolver`、`MediaToolchain`、`MediaStreamDownloader` 抽象，按任务 `format` 分派到 `AudioExportPipeline`/`VideoExportPipeline`；yt-dlp 只在 `YtDlpVideoResolver` 内、ffmpeg 只在 `SystemMediaToolchain` 内调用。任务状态 `pending → resolving → downloading → transcoding → done`（失败 `failed`、取消 `cancelled`），重启时把中断中的任务置 `failed`。批量任务仅 MP4：多 P/合集解析为 `ResolvedPlaylist`，`create_batch` 复用已有记录、新任务同一 `batch_id` 且 `batch_index` 从 1 起；`POST /api/video/exports/batch/{batch_id}/cancel` 取消批次内未完成任务；`DELETE /api/video/exports/{id}?delete_file=0|1` 删除导出记录（活跃任务先取消并清理临时文件，可选同时删除本地文件），`POST /api/video/exports/cleanup` 清理失败/已取消/已完成但本地文件不存在的记录（不删除本地文件，返回 `{"removed": n}`）。
 - 各平台免费判定口径与接口细节见设计文档 §4.1；拿不准一律置 `playable/downloadable=False` 并写中文 `unavailable_reason`。
 
 ## 与默认习惯不同的约定

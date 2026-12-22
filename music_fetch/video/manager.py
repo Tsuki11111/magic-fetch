@@ -275,6 +275,46 @@ class VideoExportManager:
             ) from error
         self._repository.update_video_export(export_id, file_path=None, file_size=None)
 
+    def delete_export(self, export_id: int, *, delete_file: bool = False) -> None:
+        """删除导出记录；任务进行中时顺带取消，delete_file 为真时同时删除本地文件。"""
+        record = self._repository.get_video_export(export_id)
+        if record is None:
+            raise ApiError(404, "VIDEO_EXPORT_NOT_FOUND", "导出任务不存在")
+        if record.status in ACTIVE_VIDEO_STATUSES:
+            self._cancel_events.setdefault(export_id, asyncio.Event()).set()
+        if delete_file and record.file_path:
+            try:
+                Path(record.file_path).unlink(missing_ok=True)
+            except OSError as error:
+                raise ApiError(
+                    500, "FILE_DELETE_FAILED", "删除本地文件失败，请检查文件是否被占用"
+                ) from error
+        self._repository.delete_video_export(export_id)
+        self._progress.pop(export_id, None)
+        self._cancel_events.pop(export_id, None)
+
+    def clear_finished_exports(self) -> int:
+        """清理失败、已取消、已完成但本地文件已不存在的记录（不删除任何本地文件）。"""
+        removed = 0
+        finished_removable = (
+            VideoExportStatus.FAILED.value,
+            VideoExportStatus.CANCELLED.value,
+        )
+        for record in self._repository.list_video_exports():
+            if record.status not in finished_removable and record.status != VideoExportStatus.DONE.value:
+                continue
+            if (
+                record.status == VideoExportStatus.DONE.value
+                and record.file_path
+                and Path(record.file_path).exists()
+            ):
+                continue
+            self._repository.delete_video_export(record.id)
+            self._progress.pop(record.id, None)
+            self._cancel_events.pop(record.id, None)
+            removed += 1
+        return removed
+
     # ---------- 内部实现 ----------
 
     def _download_dir(self) -> Path:

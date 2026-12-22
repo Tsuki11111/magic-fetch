@@ -763,3 +763,99 @@ async def test_create_batch_collection_link_uses_collection_entries(make_env) ->
             "https://space.bilibili.com/2142762/channel/collectiondetail?sid=3662502"
         )
     assert excinfo.value.status_code == 400 and excinfo.value.code == "BATCH_REQUIRED"
+
+
+async def test_delete_export_removes_pending_record_and_skips_worker(make_env) -> None:
+    env = make_env()
+    task = await env.manager.create_export("BV1h7C1z6E3c")
+    env.manager.delete_export(task.id)
+    assert env.manager.get_export(task.id) is None
+    assert env.manager.list_exports() == []
+
+    env.manager.start()
+    await asyncio.sleep(0.05)
+    assert env.resolver.calls == []
+    assert not env.temp_root.exists() or list(env.temp_root.iterdir()) == []
+
+    with pytest.raises(ApiError) as excinfo:
+        env.manager.delete_export(task.id)
+    assert excinfo.value.status_code == 404
+    assert excinfo.value.code == "VIDEO_EXPORT_NOT_FOUND"
+
+
+async def test_delete_export_optionally_removes_local_file(make_env) -> None:
+    env = make_env()
+    env.manager.start()
+    first = await env.manager.create_export("BV1h7C1z6E3c")
+    done = await wait_status(env.manager, first.id, {"done"})
+    file_path = Path(done.file_path or "")
+    assert file_path.exists()
+
+    env.manager.delete_export(first.id)
+    assert env.manager.get_export(first.id) is None
+    assert file_path.exists()
+
+    second = await env.manager.create_export("BV1h7C1z6E3c")
+    done2 = await wait_status(env.manager, second.id, {"done"})
+    file_path2 = Path(done2.file_path or "")
+    assert file_path2.exists() and file_path2 != file_path
+
+    env.manager.delete_export(second.id, delete_file=True)
+    assert env.manager.get_export(second.id) is None
+    assert not file_path2.exists()
+
+
+async def test_delete_export_cancels_active_task_and_cleans_files(make_env) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200, stream=SlowStream(), headers={"content-length": "8000"}, request=request
+        )
+
+    env = make_env(handler=handler)
+    env.manager.start()
+    task = await env.manager.create_export("BV1h7C1z6E3c")
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + 3
+    while loop.time() < deadline:
+        current = env.manager.get_export(task.id)
+        if current is not None and current.status == "downloading" and current.received_bytes > 0:
+            break
+        await asyncio.sleep(0.01)
+    else:
+        raise AssertionError(f"任务未进入下载中：{env.manager.get_export(task.id)}")
+
+    env.manager.delete_export(task.id, delete_file=True)
+    assert env.manager.get_export(task.id) is None
+    for _ in range(100):
+        downloads = list(env.downloads_dir.iterdir()) if env.downloads_dir.exists() else []
+        temp = list(env.temp_root.iterdir()) if env.temp_root.exists() else []
+        if not downloads and not temp:
+            break
+        await asyncio.sleep(0.02)
+    assert downloads == []
+    assert temp == []
+    assert env.manager.list_exports() == []
+
+
+async def test_clear_finished_exports_keeps_active_and_existing_files(make_env, tmp_path: Path) -> None:
+    env = make_env()
+    repo = env.repository
+    failed = repo.create_video_export("https://www.bilibili.com/video/BV1aaaaaaaa", "BV1aaaaaaaa", 1)
+    repo.update_video_export(failed.id, status="failed", error="失败")
+    cancelled = repo.create_video_export("https://www.bilibili.com/video/BV1bbbbbbbb", "BV1bbbbbbbb", 1)
+    repo.update_video_export(cancelled.id, status="cancelled")
+    done_no_file = repo.create_video_export("https://www.bilibili.com/video/BV1cccccccc", "BV1cccccccc", 1)
+    repo.update_video_export(done_no_file.id, status="done")
+    missing_file = repo.create_video_export("https://www.bilibili.com/video/BV1dddddddd", "BV1dddddddd", 1)
+    repo.update_video_export(missing_file.id, status="done", file_path=str(tmp_path / "gone.m4a"))
+    keep_file = tmp_path / "keep.m4a"
+    keep_file.write_bytes(b"KEEP")
+    kept = repo.create_video_export("https://www.bilibili.com/video/BV1eeeeeeee", "BV1eeeeeeee", 1)
+    repo.update_video_export(kept.id, status="done", file_path=str(keep_file), file_size=4)
+    active = repo.create_video_export("https://www.bilibili.com/video/BV1ffffffff", "BV1ffffffff", 1)
+
+    assert env.manager.clear_finished_exports() == 4
+    remaining = {item.id for item in env.repository.list_video_exports()}
+    assert remaining == {kept.id, active.id}
+    assert keep_file.exists()
+    assert env.manager.clear_finished_exports() == 0

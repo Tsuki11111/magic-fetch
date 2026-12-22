@@ -109,6 +109,75 @@ class _VideoPageState extends State<VideoPage> {
     );
   }
 
+  Future<void> _confirmDeleteRecord(VideoExportDto item) async {
+    final video = context.read<VideoController>();
+    final title = item.title.isNotEmpty ? item.title : item.sourceUrl;
+    final hasFile = item.isDone && item.hasFile;
+    final lines = <String>[
+      if (item.isActive) '任务仍在进行中，删除记录会同时取消该任务。',
+      '将删除导出记录：$title',
+      if (hasFile) '本地文件：${item.filePath}\n是否同时删除本地文件？',
+    ];
+    final confirmed = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('删除导出记录'),
+        content: Text(lines.join('\n\n')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('取消'),
+          ),
+          if (hasFile)
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop('record'),
+              child: const Text('仅删记录'),
+            ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(hasFile ? 'both' : 'record'),
+            child: Text(hasFile ? '一起删除' : '删除'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == null) return;
+    final error = await video.deleteExport(item.id, deleteFile: confirmed == 'both');
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(error ?? '已删除导出记录')),
+    );
+  }
+
+  Future<void> _confirmClearFinished() async {
+    final video = context.read<VideoController>();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('清理导出记录'),
+        content: const Text(
+          '将清理失败、已取消以及已完成但本地文件已不存在的导出记录（不会删除任何本地文件）。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('清理'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final removed = await video.clearFinishedExports();
+    if (!mounted) return;
+    final message = removed == null
+        ? (video.error ?? '清理导出记录失败')
+        : (removed == 0 ? '没有可清理的导出记录' : '已清理 $removed 条导出记录');
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _openInFolder(VideoExportDto item) async {
     final path = item.filePath;
     if (path == null) return;
@@ -226,6 +295,11 @@ class _VideoPageState extends State<VideoPage> {
                     ),
                   ],
                   const Spacer(),
+                  TextButton.icon(
+                    onPressed: video.exports.isEmpty ? null : _confirmClearFinished,
+                    icon: const Icon(Icons.cleaning_services_outlined, size: 18),
+                    label: const Text('清理记录'),
+                  ),
                   IconButton(
                     tooltip: '刷新',
                     onPressed: video.refreshFromServer,
@@ -639,6 +713,11 @@ class _VideoPageState extends State<VideoPage> {
                   onPressed: () => _confirmDelete(item),
                   icon: const Icon(Icons.delete_outline_rounded),
                 ),
+              IconButton(
+                tooltip: '删除导出记录',
+                onPressed: () => _confirmDeleteRecord(item),
+                icon: const Icon(Icons.delete_forever_outlined),
+              ),
             ],
           ),
         ],

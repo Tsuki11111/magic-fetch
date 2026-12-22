@@ -34,6 +34,7 @@ from music_fetch.service.schemas import (
     SourceUpdate,
     VideoExportBatchCreateRequest,
     VideoExportBatchDTO,
+    VideoExportCleanupDTO,
     VideoExportCreateRequest,
     VideoExportDTO,
     VideoExportListResponse,
@@ -297,6 +298,12 @@ def create_app(
     ) -> VideoExportListResponse:
         return VideoExportListResponse(items=ctx.video_manager.cancel_batch(batch_id))
 
+    @router.post("/video/exports/cleanup")
+    async def cleanup_video_exports(
+        ctx: AppContext = Depends(require_token),
+    ) -> VideoExportCleanupDTO:
+        return VideoExportCleanupDTO(removed=ctx.video_manager.clear_finished_exports())
+
     @router.get("/video/exports")
     async def list_video_exports(
         active: int = Query(default=0, ge=0, le=1),
@@ -323,6 +330,15 @@ def create_app(
         export_id: int, ctx: AppContext = Depends(require_token)
     ) -> dict[str, bool]:
         ctx.video_manager.delete_file(export_id)
+        return {"removed": True}
+
+    @router.delete("/video/exports/{export_id}")
+    async def delete_video_export(
+        export_id: int,
+        delete_file: int = Query(default=0, ge=0, le=1),
+        ctx: AppContext = Depends(require_token),
+    ) -> dict[str, bool]:
+        ctx.video_manager.delete_export(export_id, delete_file=bool(delete_file))
         return {"removed": True}
 
     app.include_router(router)

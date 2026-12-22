@@ -420,6 +420,52 @@ def test_batch_validation_and_missing_ffmpeg(tmp_path: Path) -> None:
         assert response.json()["error"]["code"] == "FFMPEG_NOT_AVAILABLE"
 
 
+def test_delete_export_record_and_cleanup(tmp_path: Path) -> None:
+    with build_client(tmp_path) as client:
+        created = client.post(
+            "/api/video/exports", json={"url": "BV1h7C1z6E3c"}, headers=HEADERS
+        ).json()
+        done = _wait_terminal(client, [created["id"]])[created["id"]]
+        assert done["status"] == "done"
+        file_path = Path(done["file_path"])
+        assert file_path.exists()
+
+        removed = client.delete(f"/api/video/exports/{created['id']}", headers=HEADERS)
+        assert removed.status_code == 200 and removed.json() == {"removed": True}
+        assert file_path.exists()
+        assert client.get("/api/video/exports", headers=HEADERS).json()["items"] == []
+
+        missing = client.delete(f"/api/video/exports/{created['id']}", headers=HEADERS)
+        assert missing.status_code == 404
+        assert missing.json()["error"]["code"] == "VIDEO_EXPORT_NOT_FOUND"
+        assert client.delete(f"/api/video/exports/{created['id']}").status_code == 401
+
+        again = client.post(
+            "/api/video/exports", json={"url": "BV1h7C1z6E3c"}, headers=HEADERS
+        ).json()
+        again_done = _wait_terminal(client, [again["id"]])[again["id"]]
+        again_file = Path(again_done["file_path"])
+        assert again_file.exists()
+        removed_with_file = client.delete(
+            f"/api/video/exports/{again['id']}", params={"delete_file": 1}, headers=HEADERS
+        )
+        assert removed_with_file.status_code == 200
+        assert not again_file.exists()
+
+        third = client.post(
+            "/api/video/exports", json={"url": "BV1h7C1z6E3c"}, headers=HEADERS
+        ).json()
+        third_done = _wait_terminal(client, [third["id"]])[third["id"]]
+        third_file = Path(third_done["file_path"])
+        client.delete(f"/api/video/exports/{third['id']}/file", headers=HEADERS)
+        assert not third_file.exists()
+
+        cleanup = client.post("/api/video/exports/cleanup", headers=HEADERS)
+        assert cleanup.status_code == 200 and cleanup.json() == {"removed": 1}
+        assert client.get("/api/video/exports", headers=HEADERS).json()["items"] == []
+        assert client.post("/api/video/exports/cleanup").status_code == 401
+
+
 def test_short_link_is_normalized_before_storing(tmp_path: Path) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(

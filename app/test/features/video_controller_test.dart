@@ -306,6 +306,95 @@ void main() {
     expect(app.video.exports.single.hasFile, isFalse);
   });
 
+  test('deleteExport 删除记录并支持同时删除文件，失败返回错误信息', () async {
+    var deleteFileParam = '';
+    var fail = false;
+    final app = createTestApp((request) async {
+      final deleting = request.method == 'DELETE' &&
+          RegExp(r'^/api/video/exports/\d+$').hasMatch(request.url.path);
+      if (deleting) {
+        deleteFileParam = request.url.queryParameters['delete_file'] ?? '';
+        if (fail) {
+          return jsonResponse(
+            {
+              'error': {
+                'code': 'FILE_DELETE_FAILED',
+                'message': '删除本地文件失败，请检查文件是否被占用',
+              }
+            },
+            statusCode: 500,
+          );
+        }
+        return jsonResponse({'removed': true});
+      }
+      if (request.method == 'GET' && request.url.path == '/api/video/exports') {
+        return jsonResponse({
+          'items': [
+            videoExportJson(id: 5, status: 'done', filePath: 'C:/dl/a.m4a', fileSize: 10),
+            videoExportJson(id: 4, status: 'failed', title: '失败项'),
+          ],
+        });
+      }
+      return jsonResponse({'error': {'code': 'NOT_FOUND', 'message': '接口不存在'}}, statusCode: 404);
+    });
+    addTearDown(app.dispose);
+    await app.video.refreshFromServer();
+    expect(app.video.exports.length, 2);
+
+    final error = await app.video.deleteExport(5, deleteFile: true);
+    expect(error, isNull);
+    expect(deleteFileParam, '1');
+    expect(app.video.exports.map((item) => item.id).toList(), [4]);
+
+    fail = true;
+    final failed = await app.video.deleteExport(4);
+    expect(deleteFileParam, '0');
+    expect(failed, contains('请检查文件是否被占用'));
+    expect(app.video.error, contains('请检查文件是否被占用'));
+    expect(app.video.exports.map((item) => item.id).toList(), [4]);
+  });
+
+  test('clearFinishedExports 清理后刷新列表并返回清理条数', () async {
+    var cleared = false;
+    final app = createTestApp((request) async {
+      final path = request.url.path;
+      if (request.method == 'POST' && path == '/api/video/exports/cleanup') {
+        cleared = true;
+        return jsonResponse({'removed': 2});
+      }
+      if (request.method == 'GET' && path == '/api/video/exports') {
+        return jsonResponse({
+          'items': cleared
+              ? [videoExportJson(id: 5, status: 'done', filePath: 'C:/dl/a.m4a', fileSize: 10)]
+              : [
+                  videoExportJson(id: 5, status: 'done', filePath: 'C:/dl/a.m4a', fileSize: 10),
+                  videoExportJson(id: 4, status: 'failed', title: '失败项'),
+                  videoExportJson(id: 3, status: 'cancelled', title: '取消项'),
+                ],
+        });
+      }
+      return jsonResponse({'error': {'code': 'NOT_FOUND', 'message': '接口不存在'}}, statusCode: 404);
+    });
+    addTearDown(app.dispose);
+    await app.video.refreshFromServer();
+    expect(app.video.exports.length, 3);
+
+    final removed = await app.video.clearFinishedExports();
+    expect(removed, 2);
+    expect(app.video.exports.map((item) => item.id).toList(), [5]);
+  });
+
+  test('clearFinishedExports 失败设置 error 并返回 null', () async {
+    final app = createTestApp((request) async => jsonResponse(
+          {'error': {'code': 'INTERNAL_ERROR', 'message': '服务内部错误'}},
+          statusCode: 500,
+        ));
+    addTearDown(app.dispose);
+
+    expect(await app.video.clearFinishedExports(), isNull);
+    expect(app.video.error, '服务内部错误');
+  });
+
   test('deleteFile 失败返回错误信息', () async {
     final app = createTestApp((request) async {
       if (request.method == 'DELETE') {

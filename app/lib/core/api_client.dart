@@ -311,6 +311,25 @@ class ApiClient {
     _decode(response);
   }
 
+  Future<void> deleteVideoExport(int exportId, {bool deleteFile = false}) async {
+    final response = await _send(
+      () => _http.delete(
+        _uri('/api/video/exports/$exportId', {'delete_file': deleteFile ? '1' : '0'}),
+        headers: _authHeaders,
+      ),
+    );
+    _decode(response);
+  }
+
+  Future<int> clearFinishedVideoExports() async {
+    final response = await _send(
+      () => _http.post(_uri('/api/video/exports/cleanup'), headers: _authHeaders),
+    );
+    final data = _decode(response);
+    if (data is Map<String, dynamic>) return ((data['removed'] as num?) ?? 0).toInt();
+    throw ApiException(response.statusCode, 'INVALID_RESPONSE', '服务返回数据格式异常');
+  }
+
   /// 试听代理地址：音频引擎无法加自定义请求头，因此 token 走查询参数。
   String streamUrl(int trackId) =>
       '$baseUrl/api/stream/$trackId?token=${Uri.encodeQueryComponent(token)}';

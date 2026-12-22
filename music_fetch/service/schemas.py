@@ -164,3 +164,7 @@ class VideoExportBatchDTO(BaseModel):
     batch_id: str | None = None
     items: list[VideoExportDTO]
 
+
+class VideoExportCleanupDTO(BaseModel):
+    removed: int
+

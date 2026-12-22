@@ -539,4 +539,168 @@ void main() {
     expect(find.textContaining('mp4 · 1080P · H.264'), findsOneWidget);
     expect(find.textContaining('· m4a ·'), findsOneWidget);
   });
+
+  testWidgets('删除无本地文件的导出记录需要确认', (tester) async {
+    var deleted = false;
+    final app = createTestApp((request) async {
+      final path = request.url.path;
+      if (path == '/api/video/tools') return jsonResponse(videoToolsJson());
+      if (request.method == 'DELETE' && path == '/api/video/exports/5') {
+        deleted = true;
+        return jsonResponse({'removed': true});
+      }
+      if (request.method == 'GET' && path == '/api/video/exports') {
+        return jsonResponse({
+          'items': [videoExportJson(id: 5, status: 'done', title: '无文件记录')],
+        });
+      }
+      return jsonResponse({'error': {'code': 'NOT_FOUND', 'message': '接口不存在'}}, statusCode: 404);
+    });
+    addTearDown(app.dispose);
+    await app.video.refreshFromServer();
+    await app.video.loadTools();
+
+    await tester.pumpWidget(wrapWithProviders(app, const VideoPage()));
+    await tester.pumpAndSettle();
+    expect(find.text('无文件记录'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('删除导出记录'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('将删除导出记录：无文件记录'), findsOneWidget);
+    expect(find.text('仅删记录'), findsNothing);
+
+    await tester.tap(find.widgetWithText(FilledButton, '删除'));
+    await tester.pumpAndSettle();
+    expect(deleted, isTrue);
+    expect(find.text('无文件记录'), findsNothing);
+    expect(find.text('已删除导出记录'), findsOneWidget);
+    expect(find.text('还没有导出记录，粘贴一个 B 站视频链接或合集链接开始导出吧'), findsOneWidget);
+  });
+
+  testWidgets('删除有本地文件的导出记录可选仅删记录或一起删除', (tester) async {
+    var deleteFileParam = '';
+    final app = createTestApp((request) async {
+      final path = request.url.path;
+      if (path == '/api/video/tools') return jsonResponse(videoToolsJson());
+      if (request.method == 'DELETE' && path == '/api/video/exports/5') {
+        deleteFileParam = request.url.queryParameters['delete_file'] ?? '';
+        return jsonResponse({'removed': true});
+      }
+      if (request.method == 'GET' && path == '/api/video/exports') {
+        return jsonResponse({
+          'items': [
+            videoExportJson(
+              id: 5,
+              status: 'done',
+              title: '有文件记录',
+              filePath: 'C:/dl/a.m4a',
+              fileSize: 1024,
+            ),
+          ],
+        });
+      }
+      return jsonResponse({'error': {'code': 'NOT_FOUND', 'message': '接口不存在'}}, statusCode: 404);
+    });
+    addTearDown(app.dispose);
+    await app.video.refreshFromServer();
+    await app.video.loadTools();
+
+    await tester.pumpWidget(wrapWithProviders(app, const VideoPage()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('删除导出记录'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('是否同时删除本地文件'), findsOneWidget);
+    expect(find.text('仅删记录'), findsOneWidget);
+    expect(find.text('一起删除'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(TextButton, '仅删记录'));
+    await tester.pumpAndSettle();
+    expect(deleteFileParam, '0');
+    expect(find.text('有文件记录'), findsNothing);
+    expect(find.text('已删除导出记录'), findsOneWidget);
+  });
+
+  testWidgets('删除有本地文件的导出记录时选择一起删除', (tester) async {
+    var deleteFileParam = '';
+    final app = createTestApp((request) async {
+      final path = request.url.path;
+      if (path == '/api/video/tools') return jsonResponse(videoToolsJson());
+      if (request.method == 'DELETE' && path == '/api/video/exports/5') {
+        deleteFileParam = request.url.queryParameters['delete_file'] ?? '';
+        return jsonResponse({'removed': true});
+      }
+      if (request.method == 'GET' && path == '/api/video/exports') {
+        return jsonResponse({
+          'items': [
+            videoExportJson(
+              id: 5,
+              status: 'done',
+              title: '有文件记录',
+              filePath: 'C:/dl/a.m4a',
+              fileSize: 1024,
+            ),
+          ],
+        });
+      }
+      return jsonResponse({'error': {'code': 'NOT_FOUND', 'message': '接口不存在'}}, statusCode: 404);
+    });
+    addTearDown(app.dispose);
+    await app.video.refreshFromServer();
+    await app.video.loadTools();
+
+    await tester.pumpWidget(wrapWithProviders(app, const VideoPage()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('删除导出记录'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '一起删除'));
+    await tester.pumpAndSettle();
+    expect(deleteFileParam, '1');
+    expect(find.text('有文件记录'), findsNothing);
+  });
+
+  testWidgets('清理记录确认后调用清理接口并刷新列表', (tester) async {
+    var cleared = false;
+    final app = createTestApp((request) async {
+      final path = request.url.path;
+      if (path == '/api/video/tools') return jsonResponse(videoToolsJson());
+      if (request.method == 'POST' && path == '/api/video/exports/cleanup') {
+        cleared = true;
+        return jsonResponse({'removed': 2});
+      }
+      if (request.method == 'GET' && path == '/api/video/exports') {
+        return jsonResponse({
+          'items': cleared
+              ? [videoExportJson(id: 5, status: 'done', filePath: 'C:/dl/a.m4a', fileSize: 1024)]
+              : [
+                  videoExportJson(id: 5, status: 'done', filePath: 'C:/dl/a.m4a', fileSize: 1024),
+                  videoExportJson(id: 4, status: 'failed', title: '失败项', error: '导出失败原因'),
+                  videoExportJson(id: 3, status: 'cancelled', title: '取消项'),
+                ],
+        });
+      }
+      return jsonResponse({'error': {'code': 'NOT_FOUND', 'message': '接口不存在'}}, statusCode: 404);
+    });
+    addTearDown(app.dispose);
+    await app.video.refreshFromServer();
+    await app.video.loadTools();
+
+    await tester.pumpWidget(wrapWithProviders(app, const VideoPage()));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('导出失败原因'), findsOneWidget);
+    expect(find.text('清理记录'), findsOneWidget);
+
+    await tester.tap(find.text('清理记录'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('不会删除任何本地文件'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, '清理'));
+    await tester.pumpAndSettle();
+    expect(cleared, isTrue);
+    expect(find.text('已清理 2 条导出记录'), findsOneWidget);
+    expect(find.textContaining('导出失败原因'), findsNothing);
+    expect(find.text('文件已删除，可重新导出'), findsNothing);
+    expect(find.byTooltip('在本地目录打开'), findsOneWidget);
+  });
 }

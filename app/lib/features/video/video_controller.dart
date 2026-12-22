@@ -194,6 +194,43 @@ class VideoController extends ChangeNotifier {
     }
   }
 
+  /// 删除导出记录（可同时删除本地文件）；成功返回 null，失败返回中文错误信息。
+  Future<String?> deleteExport(int exportId, {bool deleteFile = false}) async {
+    final api = _app.client;
+    if (api == null) return '本地服务未就绪';
+    try {
+      await api.deleteVideoExport(exportId, deleteFile: deleteFile);
+      exports = List.unmodifiable(exports.where((item) => item.id != exportId));
+      error = null;
+      _stopTimerIfNoActive();
+      _safeNotify();
+      return null;
+    } on ApiException catch (e) {
+      error = e.message;
+      _safeNotify();
+      return e.message;
+    }
+  }
+
+  /// 清理失败、已取消及本地文件已不存在的导出记录；成功返回清理条数，失败返回 null。
+  Future<int?> clearFinishedExports() async {
+    final api = _app.client;
+    if (api == null) {
+      error = '本地服务未就绪';
+      _safeNotify();
+      return null;
+    }
+    try {
+      final removed = await api.clearFinishedVideoExports();
+      await refreshFromServer();
+      return removed;
+    } on ApiException catch (e) {
+      error = e.message;
+      _safeNotify();
+      return null;
+    }
+  }
+
   Future<void> refreshFromServer() async {
     final api = _app.client;
     if (api == null) return;
