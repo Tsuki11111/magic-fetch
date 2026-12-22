@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Sequence
 
-from music_fetch.domain.models import DownloadStatus
+from music_fetch.domain.models import DownloadStatus, Track
 from music_fetch.library.repository import DownloadRecord, Repository, TrackRecord
 from music_fetch.service.errors import ApiError
 from music_fetch.service.schemas import TrackDTO
@@ -56,6 +56,28 @@ class LibraryService:
             )
         return dtos
 
+    @staticmethod
+    def pending_to_dto(track_id: int, track: Track) -> TrackDTO:
+        """待定搜索曲目（仅内存、未落库）转换为 DTO。"""
+        return TrackDTO(
+            id=track_id,
+            source=track.source,
+            source_track_id=track.source_track_id,
+            title=track.title,
+            artist=track.artist,
+            album=track.album,
+            duration_ms=track.duration_ms,
+            cover_url=track.cover_url,
+            playable=track.playable,
+            downloadable=track.downloadable,
+            unavailable_reason=track.unavailable_reason,
+            license=track.license,
+            source_url=track.source_url,
+            downloaded=False,
+            download_status=None,
+            local_path=None,
+        )
+
     def list_tracks(
         self,
         query: str | None = None,
@@ -64,10 +86,15 @@ class LibraryService:
         page: int = 1,
         page_size: int = 50,
     ) -> tuple[list[TrackDTO], int]:
+        """历史列表：只返回在线试听过的曲目，按最近试听时间倒序。"""
         records, total = self._repository.list_tracks(
-            query=query, source=source, status=status, page=page, page_size=page_size
+            query=query, source=source, status=status, page=page, page_size=page_size, played_only=True
         )
         return self.to_dtos(records), total
+
+    def clear_history(self) -> tuple[int, int]:
+        """清空试听记录并删除未下载且无下载记录的曲目，返回 (清除试听数, 删除曲目数)。"""
+        return self._repository.clear_history()
 
     def delete_local_file(self, track_id: int) -> None:
         """删除曲目已下载的本地文件与下载记录；不限制当前下载目录，更改目录后旧文件仍可删除。"""

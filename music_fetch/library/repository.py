@@ -41,6 +41,14 @@ ON CONFLICT(source, source_track_id) DO UPDATE SET
 RETURNING id
 """
 
+_INSERT_TRACK_WITH_ID_SQL = """
+INSERT INTO tracks (
+    id, source, source_track_id, title, artist, album, duration_ms, cover_url,
+    playable, downloadable, unavailable_reason, license, source_url, extra_json,
+    created_at, updated_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+"""
+
 _DOWNLOADED_EXISTS = (
     "EXISTS (SELECT 1 FROM downloads d WHERE d.track_id = t.id AND d.status = 'done')"
 )
@@ -300,6 +308,54 @@ class Repository:
             row = connection.execute("SELECT * FROM tracks WHERE id = ?", (track_id,)).fetchone()
         return _row_to_track(row) if row else None
 
+    def get_track_by_key(self, source: str, source_track_id: str) -> TrackRecord | None:
+        """按 (source, source_track_id) 查找曲目（搜索结果复用库中记录）。"""
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM tracks WHERE source = ? AND source_track_id = ?",
+                (source, source_track_id),
+            ).fetchone()
+        return _row_to_track(row) if row else None
+
+    def insert_track_with_id(self, track_id: int, track: Track) -> TrackRecord:
+        """按显式 id 写入曲目（待定搜索曲目落库时保持原临时 id 不变）。"""
+        existing = self.get_track(track_id)
+        if existing is not None:
+            return existing
+        now = _utc_now()
+        with self._connect() as connection:
+            connection.execute(
+                _INSERT_TRACK_WITH_ID_SQL,
+                (
+                    track_id,
+                    track.source,
+                    track.source_track_id,
+                    track.title,
+                    track.artist,
+                    track.album,
+                    track.duration_ms,
+                    track.cover_url,
+                    int(track.playable),
+                    int(track.downloadable),
+                    track.unavailable_reason,
+                    track.license,
+                    track.source_url,
+                    json.dumps(track.extra, ensure_ascii=False),
+                    now,
+                    now,
+                ),
+            )
+            row = connection.execute("SELECT * FROM tracks WHERE id = ?", (track_id,)).fetchone()
+        return _row_to_track(row)
+
+    def mark_track_played(self, track_id: int, played_at: str | None = None) -> None:
+        """记录/更新曲目最近一次在线试听时间（幂等：只保留一条记录）。"""
+        timestamp = played_at or _utc_now()
+        with self._connect() as connection:
+            connection.execute(
+                "UPDATE tracks SET played_at = ? WHERE id = ?", (timestamp, track_id)
+            )
+
     def list_tracks(
         self,
         query: str | None = None,
@@ -307,10 +363,14 @@ class Repository:
         status: str = "all",
         page: int = 1,
         page_size: int = 50,
+        *,
+        played_only: bool = False,
     ) -> tuple[list[TrackRecord], int]:
-        """分页查询曲库；status 为 all / downloaded / not_downloaded。"""
+        """分页查询曲库；played_only 只查在线试听过的曲目并按最近试听倒序。"""
         where = ["1 = 1"]
         params: list[Any] = []
+        if played_only:
+            where.append("t.played_at IS NOT NULL")
         keyword = (query or "").strip()
         if keyword:
             pattern = f"%{_escape_like(keyword)}%"
@@ -324,6 +384,7 @@ class Repository:
         elif status == "not_downloaded":
             where.append(f"NOT {_DOWNLOADED_EXISTS}")
         where_sql = " AND ".join(where)
+        order_sql = "t.played_at DESC, t.id DESC" if played_only else "t.id DESC"
         page = max(1, page)
         page_size = max(1, min(200, page_size))
         with self._connect() as connection:
@@ -331,10 +392,23 @@ class Repository:
                 f"SELECT COUNT(*) FROM tracks t WHERE {where_sql}", params
             ).fetchone()[0]
             rows = connection.execute(
-                f"SELECT t.* FROM tracks t WHERE {where_sql} ORDER BY t.id DESC LIMIT ? OFFSET ?",
+                f"SELECT t.* FROM tracks t WHERE {where_sql} ORDER BY {order_sql} LIMIT ? OFFSET ?",
                 [*params, page_size, (page - 1) * page_size],
             ).fetchall()
         return [_row_to_track(row) for row in rows], int(total)
+
+    def clear_history(self) -> tuple[int, int]:
+        """清空全部试听记录并删除无下载记录的曲目，返回 (清除试听数, 删除曲目数)。"""
+        with self._connect() as connection:
+            cleared_cursor = connection.execute(
+                "UPDATE tracks SET played_at = NULL WHERE played_at IS NOT NULL"
+            )
+            removed_cursor = connection.execute(
+                "DELETE FROM tracks WHERE id NOT IN (SELECT DISTINCT track_id FROM downloads)"
+            )
+            cleared = max(0, cleared_cursor.rowcount)
+            removed = max(0, removed_cursor.rowcount)
+        return cleared, removed
 
     # ---------- 下载记录 ----------
 

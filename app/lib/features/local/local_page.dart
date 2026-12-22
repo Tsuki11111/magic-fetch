@@ -7,6 +7,7 @@ import '../../core/app_controller.dart';
 import '../../core/formatting.dart';
 import '../../core/local_music_scanner.dart';
 import '../../core/models.dart';
+import '../../theme/app_theme.dart';
 import '../player/player_controller.dart';
 import 'local_controller.dart';
 
@@ -93,6 +94,7 @@ class _LocalPageState extends State<LocalPage> {
     final player = context.read<PlayerController>();
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final p = AppPalette.of(context);
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1040),
@@ -100,40 +102,37 @@ class _LocalPageState extends State<LocalPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 20, 16, 8),
+              padding: const EdgeInsets.fromLTRB(24, 24, 18, 8),
               child: Row(
                 children: [
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('本地音乐', style: theme.textTheme.headlineSmall),
-                        const SizedBox(height: 4),
+                        Text('本地音乐', style: theme.textTheme.headlineSmall?.copyWith(color: p.ink)),
+                        const SizedBox(height: 6),
                         Text(
                           local.directory != null
                               ? '下载目录：${local.directory}'
                               : '下载目录中的本地音乐文件',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium
-                              ?.copyWith(color: scheme.onSurfaceVariant),
+                          style: TextStyle(fontSize: 13, color: p.ink3, height: 1.5),
                         ),
                       ],
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    height: 34,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHighest.withValues(alpha: 0.6),
+                      color: p.panel,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
                       '共 ${local.items.length} 首',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: scheme.onSurfaceVariant,
-                      ),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: p.ink2),
                     ),
                   ),
                   const SizedBox(width: 4),
@@ -142,12 +141,14 @@ class _LocalPageState extends State<LocalPage> {
                     onPressed: local.directory == null
                         ? null
                         : () => _openDirectory(local.directory),
-                    icon: const Icon(Icons.folder_open_rounded),
+                    icon: const Icon(Icons.folder_open_rounded, size: 20),
+                    color: p.ink3,
                   ),
                   IconButton(
                     tooltip: '刷新',
                     onPressed: local.loading ? null : local.reload,
-                    icon: const Icon(Icons.refresh_rounded),
+                    icon: const Icon(Icons.refresh_rounded, size: 20),
+                    color: p.ink3,
                   ),
                 ],
               ),
@@ -155,19 +156,19 @@ class _LocalPageState extends State<LocalPage> {
             if (local.error != null)
               Container(
                 margin: const EdgeInsets.fromLTRB(24, 4, 24, 4),
-                padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+                padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
                 decoration: BoxDecoration(
-                  color: scheme.errorContainer,
-                  borderRadius: BorderRadius.circular(12),
+                  color: p.dangerSoft,
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.error_outline_rounded, size: 20, color: scheme.onErrorContainer),
+                    Icon(Icons.error_outline_rounded, size: 18, color: scheme.onErrorContainer),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         local.error!,
-                        style: TextStyle(color: scheme.onErrorContainer),
+                        style: TextStyle(color: scheme.onErrorContainer, fontSize: 13),
                       ),
                     ),
                     TextButton(
@@ -179,7 +180,7 @@ class _LocalPageState extends State<LocalPage> {
                 ),
               ),
             const SizedBox(height: 4),
-            Expanded(child: _buildBody(local, player, playback, theme, scheme)),
+            Expanded(child: _buildBody(local, player, playback, theme, p)),
           ],
         ),
       ),
@@ -191,7 +192,7 @@ class _LocalPageState extends State<LocalPage> {
     PlayerController player,
     PlaybackSelection playback,
     ThemeData theme,
-    ColorScheme scheme,
+    AppPalette p,
   ) {
     if (local.loading && local.items.isEmpty) {
       return const Center(child: CircularProgressIndicator());
@@ -208,35 +209,31 @@ class _LocalPageState extends State<LocalPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
-                      width: 78,
-                      height: 78,
+                      width: 72,
+                      height: 72,
                       decoration: BoxDecoration(
-                        color: scheme.primaryContainer.withValues(alpha: 0.55),
+                        color: p.blueSoft,
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(
-                        Icons.folder_outlined,
-                        size: 34,
-                        color: scheme.onPrimaryContainer,
-                      ),
+                      child: Icon(Icons.folder_outlined, size: 32, color: p.blueText),
                     ),
                     const SizedBox(height: 14),
                     Text(
                       '下载目录里还没有音乐文件',
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.titleSmall,
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: p.ink),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       '把音频文件放入下载目录，或在搜索页下载歌曲后会显示在这里',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+                      style: TextStyle(fontSize: 13, color: p.ink3),
                     ),
                     if (local.directory != null) ...[
                       const SizedBox(height: 14),
                       OutlinedButton.icon(
                         onPressed: () => _openDirectory(local.directory),
-                        icon: const Icon(Icons.folder_open_rounded, size: 18),
+                        icon: const Icon(Icons.folder_open_rounded, size: 16),
                         label: const Text('打开本地目录'),
                       ),
                     ],
@@ -248,57 +245,86 @@ class _LocalPageState extends State<LocalPage> {
         ),
       );
     }
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(24, 2, 24, 24),
-      itemCount: local.items.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 8),
-      itemBuilder: (context, index) =>
-          _buildRow(local.items[index], local, player, playback, scheme),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
+      child: Container(
+        decoration: BoxDecoration(
+          color: p.panel,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            for (var i = 0; i < local.items.length; i++) ...[
+              if (i > 0) Divider(height: 1, indent: 16, endIndent: 16, color: p.line),
+              _buildRow(local.items[i], i, local, player, playback, p),
+            ],
+          ],
+        ),
+      ),
     );
   }
 
   Widget _buildRow(
     LocalMusicFile file,
+    int index,
     LocalMusicController local,
     PlayerController player,
     PlaybackSelection playback,
-    ColorScheme scheme,
+    AppPalette p,
   ) {
     final track = _trackFor(file);
     final isCurrent = playback.trackId == track.id;
+    final playingThis = isCurrent && playback.playing;
     final parts = <String>[
       if (track.artist.isNotEmpty) track.artist,
-      file.extension.toUpperCase(),
       formatBytes(file.sizeBytes),
       _formatModified(file.modifiedAt),
     ];
+    final actionStyle = IconButton.styleFrom(
+      foregroundColor: p.ink3,
+      fixedSize: const Size(30, 30),
+      minimumSize: const Size(30, 30),
+      padding: EdgeInsets.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
     return Container(
-      padding: const EdgeInsets.fromLTRB(6, 6, 10, 6),
+      padding: const EdgeInsets.fromLTRB(14, 8, 12, 8),
       decoration: BoxDecoration(
-        color: isCurrent
-            ? scheme.primaryContainer.withValues(alpha: 0.28)
-            : scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isCurrent
-              ? scheme.primary.withValues(alpha: 0.45)
-              : scheme.outlineVariant.withValues(alpha: 0.6),
-        ),
+        color: isCurrent ? p.pinkSoft : Colors.transparent,
       ),
       child: Row(
         children: [
-          IconButton(
-            tooltip: isCurrent && playback.playing ? '暂停' : '播放',
-            onPressed: () => _togglePlay(file, local, player),
-            iconSize: 30,
-            icon: Icon(
-              isCurrent && playback.playing
-                  ? Icons.pause_circle_filled_rounded
-                  : Icons.play_circle_outline_rounded,
-              color: isCurrent ? scheme.primary : scheme.onSurfaceVariant,
+          SizedBox(
+            width: 24,
+            child: Text(
+              (index + 1).toString().padLeft(2, '0'),
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                fontFamily: 'Consolas',
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: isCurrent ? p.pinkText : p.ink3,
+              ),
             ),
           ),
-          const SizedBox(width: 2),
+          const SizedBox(width: 12),
+          IconButton(
+            tooltip: playingThis ? '暂停' : '播放',
+            onPressed: () => _togglePlay(file, local, player),
+            iconSize: 18,
+            style: IconButton.styleFrom(
+              backgroundColor: playingThis ? p.pink : p.blueSoft,
+              foregroundColor: playingThis ? Colors.white : p.blueText,
+              fixedSize: const Size(34, 34),
+              minimumSize: const Size(34, 34),
+              padding: EdgeInsets.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              shape: const CircleBorder(),
+            ),
+            icon: Icon(playingThis ? Icons.pause_rounded : Icons.play_arrow_rounded),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -311,27 +337,46 @@ class _LocalPageState extends State<LocalPage> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w600,
-                      color: isCurrent ? scheme.primary : scheme.onSurface,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: isCurrent ? p.pinkText : p.ink,
                     ),
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 3),
                 Text(
                   parts.join(' · '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                  style: TextStyle(fontSize: 12, color: p.ink3),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: p.panel2,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text(
+              file.extension.toUpperCase(),
+              style: TextStyle(
+                fontFamily: 'Consolas',
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.3,
+                color: p.ink2,
+              ),
             ),
           ),
           const SizedBox(width: 8),
           IconButton(
             tooltip: '在本地目录打开',
             onPressed: () => _revealFile(file.path),
-            icon: const Icon(Icons.folder_open_rounded, size: 20),
+            style: actionStyle,
+            icon: const Icon(Icons.folder_open_rounded, size: 18),
           ),
         ],
       ),

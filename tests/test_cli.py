@@ -45,7 +45,10 @@ def test_sources_lists_builtin_sources(tmp_path: Path, capsys) -> None:
     assert "公开授权" in output
 
 
-def test_search_prints_table_and_persists(tmp_path: Path, capsys, monkeypatch) -> None:
+def test_search_prints_table_and_does_not_persist(tmp_path: Path, capsys, monkeypatch) -> None:
+    from music_fetch.library.repository import Repository
+    from music_fetch.service.pending_tracks import PENDING_ID_BASE
+
     registry = SourceRegistry()
     registry.register(
         FakeSource(
@@ -58,7 +61,74 @@ def test_search_prints_table_and_persists(tmp_path: Path, capsys, monkeypatch) -
     output = capsys.readouterr().out
     assert code == 0
     assert "晴天" in output and "周杰伦" in output and "04:29" in output
+    assert str(PENDING_ID_BASE - 1) in output
     assert (tmp_path / "music.db").exists()
+    repository = Repository(tmp_path / "music.db")
+    assert repository.list_tracks()[1] == 0
+
+
+def test_search_download_same_process_persists_and_downloads(tmp_path: Path, capsys, monkeypatch) -> None:
+    import asyncio
+
+    from music_fetch.library.repository import Repository
+    from music_fetch.service.pending_tracks import PENDING_ID_BASE
+    from music_fetch.service.schemas import DownloadDTO
+
+    registry = SourceRegistry()
+    registry.register(
+        FakeSource("fake", "Fake", tracks=[make_track("fake", "1", title="晴天")])
+    )
+    monkeypatch.setattr("music_fetch.cli.main.create_default_registry", lambda: registry)
+
+    class FakeDownloadManager:
+        last = None
+
+        def __init__(self, repository, registry, config, *, pending_store=None, **kwargs) -> None:
+            self.repository = repository
+            self.pending_store = pending_store
+            self.tasks = {}
+            FakeDownloadManager.last = self
+
+        def start(self) -> None:
+            pass
+
+        async def stop(self) -> None:
+            pass
+
+        def create_tasks(self, track_ids):
+            result = []
+            for index, track_id in enumerate(track_ids, start=1):
+                record = self.pending_store.persist(track_id, self.repository)
+                task = DownloadDTO(
+                    id=index,
+                    track_id=track_id,
+                    title=record.title if record else "?",
+                    artist=record.artist if record else "",
+                    status="done",
+                    file_path=f"C:/dl/{index}.mp3",
+                    received_bytes=10,
+                    total_bytes=10,
+                )
+                self.tasks[index] = task
+                result.append(task)
+            return result
+
+        def get_download(self, download_id: int):
+            return self.tasks.get(download_id)
+
+    monkeypatch.setattr("music_fetch.cli.main.DownloadManager", FakeDownloadManager)
+    code = main(["--data-dir", str(tmp_path), "search", "晴天", "--download", "1"])
+    captured = capsys.readouterr()
+    assert code == 0
+    assert "[完成]" in captured.out
+    repository = Repository(tmp_path / "music.db")
+    record = repository.get_track(PENDING_ID_BASE - 1)
+    assert record is not None and record.title == "晴天"
+    assert asyncio.iscoroutinefunction(FakeDownloadManager.stop)
+
+    bad_code = main(["--data-dir", str(tmp_path), "search", "晴天", "--download", "9"])
+    assert bad_code == 1
+    assert "序号无效" in capsys.readouterr().err
 
 
 def test_search_returns_nonzero_when_empty(tmp_path: Path, capsys, monkeypatch) -> None:

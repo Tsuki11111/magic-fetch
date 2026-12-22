@@ -8,6 +8,7 @@ from music_fetch.config import AppConfig
 from music_fetch.download.manager import DownloadManager
 from music_fetch.library.repository import Repository
 from music_fetch.service.library_service import LibraryService
+from music_fetch.service.pending_tracks import PendingTrackStore
 from music_fetch.service.search_service import SearchService
 from music_fetch.service.source_service import SourceService
 from music_fetch.service.video_service import VideoService
@@ -28,3 +29,4 @@ class AppContext:
     download_manager: DownloadManager
     video_service: VideoService
     video_manager: VideoExportManager
+    pending_store: PendingTrackStore

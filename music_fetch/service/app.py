@@ -20,13 +20,16 @@ from music_fetch.library.repository import Repository
 from music_fetch.service.context import AppContext
 from music_fetch.service.errors import ApiError
 from music_fetch.service.library_service import LibraryService
+from music_fetch.service.pending_tracks import PendingTrackStore
 from music_fetch.service.schemas import (
     DownloadCreateRequest,
     DownloadCreateResponse,
     DownloadDTO,
     DownloadListResponse,
+    HistoryClearDTO,
     LibraryResponse,
     SearchResponse,
+    SearchSessionClearDTO,
     SettingsDTO,
     SettingsUpdate,
     SourceDTO,
@@ -69,6 +72,7 @@ def create_app(
     media_toolchain: MediaToolchain | None = None,
     video_downloader: MediaStreamDownloader | None = None,
     video_manager: VideoExportManager | None = None,
+    pending_store: PendingTrackStore | None = None,
 ) -> FastAPI:
     source_registry = registry or create_default_registry()
     repo = repository or Repository(config.db_path)
@@ -79,15 +83,20 @@ def create_app(
     export_manager = video_manager or VideoExportManager(
         repo, config, normalizer, resolver, toolchain, downloader
     )
+    store = pending_store if pending_store is not None else PendingTrackStore()
     context = AppContext(
         config=config,
         repository=repo,
         registry=source_registry,
-        search_service=SearchService(repo, source_registry, per_source_timeout=per_source_timeout),
+        pending_store=store,
+        search_service=SearchService(
+            repo, source_registry, pending_store=store, per_source_timeout=per_source_timeout
+        ),
         library_service=LibraryService(repo),
         source_service=SourceService(repo, source_registry),
-        stream_proxy=stream_proxy or StreamProxy(repo, source_registry),
-        download_manager=download_manager or DownloadManager(repo, source_registry, config),
+        stream_proxy=stream_proxy or StreamProxy(repo, source_registry, pending_store=store),
+        download_manager=download_manager
+        or DownloadManager(repo, source_registry, config, pending_store=store),
         video_service=VideoService(normalizer, resolver, toolchain),
         video_manager=export_manager,
     )
@@ -174,12 +183,23 @@ def create_app(
             [item.strip() for item in sources.split(",") if item.strip()] if sources else None
         )
         result = await ctx.search_service.search(keyword, limit=limit, sources=source_filter)
-        dtos = ctx.library_service.to_dtos(result.records)
+        dtos = []
+        for item in result.items:
+            if item.record is not None:
+                dtos.append(ctx.library_service.to_dtos([item.record])[0])
+            else:
+                dtos.append(ctx.library_service.pending_to_dto(item.id, item.track))
         failures = [
             SourceFailureDTO(source=failure.source, message=failure.message)
             for failure in result.failures
         ]
         return SearchResponse(items=dtos, failures=failures)
+
+    @router.delete("/search/session")
+    async def clear_search_session(
+        ctx: AppContext = Depends(require_token),
+    ) -> SearchSessionClearDTO:
+        return SearchSessionClearDTO(removed=ctx.pending_store.clear())
 
     @router.get("/library")
     async def library(
@@ -194,6 +214,11 @@ def create_app(
             query=q, source=source, status=status, page=page, page_size=page_size
         )
         return LibraryResponse(items=items, total=total)
+
+    @router.delete("/library/history")
+    async def clear_history(ctx: AppContext = Depends(require_token)) -> HistoryClearDTO:
+        cleared, removed_tracks = ctx.library_service.clear_history()
+        return HistoryClearDTO(cleared=cleared, removed_tracks=removed_tracks)
 
     @router.get("/settings")
     async def get_settings(ctx: AppContext = Depends(require_token)) -> SettingsDTO:

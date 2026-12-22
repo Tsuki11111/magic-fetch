@@ -106,4 +106,27 @@ void main() {
     search.clearSourceFilter();
     expect(search.hasSourceFilter, isFalse);
   });
+
+  test('endSession 调用清空会话接口，失败静默', () async {
+    final requests = <http.Request>[];
+    final app = createTestApp((request) async {
+      requests.add(request);
+      if (request.url.path == '/api/search/session') {
+        return jsonResponse({'removed': 1});
+      }
+      return jsonResponse({'error': {'code': 'NOT_FOUND', 'message': '接口不存在'}}, statusCode: 404);
+    });
+    addTearDown(app.dispose);
+    await app.search.endSession();
+    expect(requests.single.method, 'DELETE');
+    expect(requests.single.url.path, '/api/search/session');
+
+    final failing = createTestApp((request) async => jsonResponse(
+          {'error': {'code': 'UNAUTHORIZED', 'message': '缺少或错误的访问 token'}},
+          statusCode: 401,
+        ));
+    addTearDown(failing.dispose);
+    await failing.search.endSession();
+  });
+
 }

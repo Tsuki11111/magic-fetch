@@ -55,7 +55,7 @@ void main() {
     expect(app.library.hasMore, isFalse);
   });
 
-  test('deleteLocalFile 成功调用 DELETE、刷新曲库并同步下载状态', () async {
+  test('deleteLocalFile 成功调用 DELETE、刷新历史并同步下载状态', () async {
     var deleted = false;
     final requests = <http.Request>[];
     final app = createTestApp((request) async {
@@ -111,4 +111,51 @@ void main() {
     addTearDown(app.dispose);
     expect(await app.library.deleteLocalFile(1), contains('未就绪'));
   });
+
+  test('clearHistory 调用 DELETE 并重置筛选、列表与加载状态', () async {
+    var cleared = false;
+    final app = createTestApp((request) async {
+      final path = request.url.path;
+      if (path == '/api/library/history' && request.method == 'DELETE') {
+        cleared = true;
+        return jsonResponse({'cleared': 2, 'removed_tracks': 1});
+      }
+      if (path == '/api/library') {
+        return jsonResponse({
+          'items': cleared ? [] : [trackJson(id: 1, title: '晴天')],
+          'total': cleared ? 0 : 1,
+        });
+      }
+      return jsonResponse({'error': {'code': 'NOT_FOUND', 'message': '接口不存在'}}, statusCode: 404);
+    });
+    addTearDown(app.dispose);
+    await app.library.setQuery('晴天');
+    await app.library.setSourceFilter('netease');
+    await app.library.setStatusFilter('downloaded');
+    expect(app.library.items, hasLength(1));
+
+    final result = await app.library.clearHistory();
+    expect(cleared, isTrue);
+    expect(result, isNotNull);
+    expect(result!.cleared, 2);
+    expect(result.removedTracks, 1);
+    expect(app.library.items, isEmpty);
+    expect(app.library.total, 0);
+    expect(app.library.query, '');
+    expect(app.library.sourceFilter, isNull);
+    expect(app.library.statusFilter, 'all');
+    expect(app.library.error, isNull);
+  });
+
+  test('clearHistory 失败设置错误并返回 null', () async {
+    final app = createTestApp((request) async => jsonResponse(
+          {'error': {'code': 'INTERNAL_ERROR', 'message': '清空失败'}},
+          statusCode: 500,
+        ));
+    addTearDown(app.dispose);
+    final result = await app.library.clearHistory();
+    expect(result, isNull);
+    expect(app.library.error, '清空失败');
+  });
+
 }

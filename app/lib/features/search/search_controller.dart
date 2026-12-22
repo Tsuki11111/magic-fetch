@@ -60,6 +60,17 @@ class SearchController extends ChangeNotifier {
     _safeNotify();
   }
 
+  /// 离开搜索页时通知服务端丢弃本轮未持久化的待定搜索结果；失败静默。
+  Future<void> endSession() async {
+    final api = _app.client;
+    if (api == null) return;
+    try {
+      await api.clearSearchSession();
+    } on ApiException {
+      // 清理待定会话是辅助操作，失败不影响页面切换。
+    }
+  }
+
   void toggleSource(String name) {
     if (!selectedSources.remove(name)) {
       selectedSources.add(name);

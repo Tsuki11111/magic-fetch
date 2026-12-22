@@ -10,11 +10,11 @@
 | --- | --- |
 | `domain/` | 领域模型：`Track`、`StreamInfo`、`DownloadInfo`、`MusicSource` 抽象、`SourceError` 体系 |
 | `sources/` | 7 个内置适配器（`audius`、`ccmixter`、`netease`、`qqmusic`、`kugou`、`kuwo`、`migu`）、`HttpSource` 基类（限速/重试/超时）、`registry.py`；P1 外部插件加载 |
-| `library/` | SQLite `Repository` 与迁移脚本（`tracks`、`downloads`、`settings`、`source_configs`、`video_exports`、`schema_migrations`） |
+| `library/` | SQLite `Repository` 与迁移脚本（`tracks`（含 v1.6 `played_at` 试听时间）、`downloads`、`settings`、`source_configs`、`video_exports`、`schema_migrations`）；历史查询只取 `played_at` 非空曲目并按最近试听倒序；`clear_history()` 清空试听记录并删除无下载记录的曲目 |
 | `download/` | `DownloadManager`（单工作协程队列、进度、取消、重试、启动恢复）与 `filename.py` 文件名清洗/防穿越 |
-| `streaming/` | `StreamProxy`：直链缓存与过期余量、Range 透传、上游 401/403/404/410 时重解析一次并重试 |
+| `streaming/` | `StreamProxy`：直链缓存与过期余量、Range 透传、上游 401/403/404/410 时重解析一次并重试；在线试听成功拉流（非 HEAD）时把待定搜索曲目按原临时 ID 落库并写 `played_at`（`service/pending_tracks.py` 与搜索/下载共享待定会话） |
 | `video/` | B 站视频导出：`url.py`（BV/av/链接/b23 短链/多 P/合集链接规范化与拒绝规则）、`resolver.py`（yt-dlp 匿名解析单条视频流+音轨候选、多 P/公开合集 flat 列表，无 Cookie 选项）、`downloader.py`（`MediaStreamDownloader` httpx 流式下载视频流/音轨、域名白名单、重试、取消）、`tools.py`（系统 ffmpeg/ffprobe 探测、无损封装 m4a / 合并 mp4、产物校验）、`pipelines.py`（`AudioExportPipeline` / `VideoExportPipeline` 选流→下载→封装/合并→校验）、`manager.py`（`VideoExportManager` 单工作协程按 `format` 分派、批量创建/整批取消/重试/复用/删除文件/启动恢复） |
-| `service/` | FastAPI 应用（`app.py`）：token 鉴权、路由、DTO（`schemas.py`）、统一错误体、搜索/曲库/音源/视频服务（`video_service.py`） |
+| `service/` | FastAPI 应用（`app.py`）：token 鉴权、路由、DTO（`schemas.py`）、统一错误体、搜索/历史/音源/视频服务（`video_service.py`）；`pending_tracks.py` 为搜索结果的内存待定会话（`PendingTrackStore`，临时负 ID，仅在线试听成功或加入下载队列时按原 ID 落库；`DELETE /api/search/session` 丢弃本轮未持久化结果）；`DELETE /api/library/history` 清空试听历史并清理未下载且无下载记录的曲目 |
 | `cli/` | `serve`、`search`、`download`、`video`、`sources`、`init-db` 命令入口 |
 
 ### Flutter 端（`app/lib/`）
@@ -22,13 +22,13 @@
 | 模块 | 职责 |
 | --- | --- |
 | `core/` | `ApiClient`、数据模型（`models.dart`）、`SidecarManager`（探测端口/拉起/健康检查/自动重启/清理）、`AudioBackend`（封装 audioplayers）、`FolderOpener`（资源管理器打开目录/定位文件）、`LocalMusicScanner`（扫描下载目录音频文件）、`AppController`（状态与控制器装配） |
-| `features/search/` | 搜索页与 `SearchController`（聚合结果、来源筛选、勾选下载、失败源提示、勾选试听） |
-| `features/library/` | 曲库页与 `LibraryController`（本地搜索、筛选、分页、在本地目录打开、删除本地文件） |
+| `features/search/` | 搜索页与 `SearchController`（聚合结果、来源筛选、默认每行最右「下载」按钮单曲入队、列表上方「多选」开关进入多选模式（复选框 + 选中条，下载所选入队后自动退出）、失败源提示；离开搜索页调用 `endSession` 清空服务端待定会话） |
+| `features/library/` | 历史页与 `LibraryController`（只展示在线试听过的曲目，本地搜索、筛选、分页、清空历史（带确认）、在本地目录打开、删除本地文件） |
 | `features/local/` | 「本地」页与 `LocalMusicController`（读取当前下载目录、扫描音频文件、本地播放、在本地目录打开、刷新） |
-| `features/downloads/` | `DownloadController`（创建/重试/取消，活跃时每 600ms 轮询，结束后通知搜索/曲库刷新） |
+| `features/downloads/` | `DownloadController`（创建/重试/取消，活跃时每 600ms 轮询，结束后通知搜索/历史刷新） |
 | `features/player/` | `PlayerController` + `PlayerBar`（本地文件优先、代理流试听、队列/进度/音量；进度每 250ms 查询一次，列表页只订阅当前曲目与播放状态） |
 | `features/video/` | 视频页与 `VideoController`（ffmpeg 工具检测、URL 解析预览单条/多 P/合集、创建 m4a/mp4 单条导出或 mp4 批量导出、活跃时每 600ms 轮询、取消/整批取消/重试/在本地目录打开、删除本地文件） |
-| `features/settings/` | 设置页（下载目录选择/打开本地目录、数据目录、音源启停、免责声明） |
+| `features/settings/` | 设置页（下载目录选择/打开本地目录、数据目录展示/打开本地目录、音源启停、免责声明） |
 
 ## 依赖方向
 
@@ -40,8 +40,9 @@
 
 ## 数据流
 
-1. **搜索**：Flutter `GET /api/search` → `SearchService` 并发调用已启用源（单源超时 8s，失败隔离）→ upsert `tracks` → 返回 `items` + `failures`。
-2. **试听**：Flutter 播放 `GET /api/stream/{track_id}?token=...` → `StreamCache` 解析/复用 → 带适配器请求头向上游拉流（透传 Range、过期重解析一次）→ 分块回传。
-3. **下载**：Flutter `POST /api/downloads` → `DownloadManager` 队列 → 解析下载地址 → 写 `.part` → 原子改名 → 更新 `downloads`。
-4. **本地播放**：曲库 DTO 带 `local_path` → Flutter 用 `DeviceFileSource` 播放本地文件；「本地」页扫描当前下载目录，文件名解析后同样经 `PlayerController` 本地播放。
-5. **视频导出（m4a / mp4 / 批量）**：Flutter `POST /api/video/exports`（`format=m4a|mp4`）或 `POST /api/video/exports/batch`（仅 mp4，多 P/公开合集，≤50 项）→ `VideoExportManager` 队列按任务 `format` 分派到 `AudioExportPipeline` / `VideoExportPipeline`：规范化 URL（b23 短链跟随跳转）→ yt-dlp 匿名解析元数据/流候选（视频流按分辨率 → AVC 优先 → 码率排序）→ httpx 下载到 `<data_dir>/tmp/video-export/<id>/`（视频流/音轨域名白名单，各自可回退）→ 系统 ffmpeg 无损封装 `.m4a` 或合并 `.mp4`（写 `.part` 后原子改名到下载目录）→ ffprobe 校验（m4a 仅 AAC 音频流；mp4 恰好一条 H.264/HEVC 视频流 + 一条 AAC 音轨且时长误差 ≤1s）→ 更新 `video_exports`；`POST /api/video/exports/batch/{batch_id}/cancel` 取消批次内未完成任务；`DELETE /api/video/exports/{export_id}?delete_file=0|1` 删除导出记录（进行中任务先取消，可选同时删除本地文件）；`POST /api/video/exports/cleanup` 清理失败、已取消及已完成但本地文件不存在的记录；`GET /api/video/tools` 探测 ffmpeg/ffprobe。
+1. **搜索**：Flutter `GET /api/search` → `SearchService` 并发调用已启用源（单源超时 8s，失败隔离）→ 新曲目只存入内存待定会话并分配保留负区间临时 ID（库中已有曲目复用原记录），**不写 SQLite** → 返回 `items` + `failures`；新搜索覆盖上一轮会话，`DELETE /api/search/session`（前端离开搜索页）丢弃未持久化结果；服务重启内存自然清空。
+2. **试听**：Flutter 播放 `GET /api/stream/{track_id}?token=...` → 库中无此曲目时只读待定会话 → `StreamProxy` 解析/复用直链并向上游拉流（透传 Range、过期重解析一次）→ 非 HEAD 且成功打开后按原临时 ID 落库并写 `played_at`（在线试听历史）→ 分块回传；本地文件播放不经过该接口，不计入历史。
+3. **下载**：Flutter `POST /api/downloads`（单曲或批量）→ `DownloadManager` 解析 track_ids（待定会话中的临时曲目按原 ID 落库）→ 队列 → 解析下载地址 → 写 `.part` → 原子改名 → 更新 `downloads`。
+4. **本地播放**：历史 DTO 带 `local_path` → Flutter 用 `DeviceFileSource` 播放本地文件；「本地」页扫描当前下载目录，文件名解析后同样经 `PlayerController` 本地播放。
+5. **历史与清空**：`GET /api/library` 只返回 `played_at` 非空的曲目（按最近试听倒序，保留关键词/来源/下载状态筛选与分页）；`DELETE /api/library/history` 清空试听记录并删除未下载且无下载记录的曲目（不删本地文件、导出文件与下载记录）；Flutter 切到历史页时刷新列表。
+6. **视频导出（m4a / mp4 / 批量）**：Flutter `POST /api/video/exports`（`format=m4a|mp4`）或 `POST /api/video/exports/batch`（仅 mp4，多 P/公开合集，≤50 项）→ `VideoExportManager` 队列按任务 `format` 分派到 `AudioExportPipeline` / `VideoExportPipeline`：规范化 URL（b23 短链跟随跳转）→ yt-dlp 匿名解析元数据/流候选（视频流按分辨率 → AVC 优先 → 码率排序）→ httpx 下载到 `<data_dir>/tmp/video-export/<id>/`（视频流/音轨域名白名单，各自可回退）→ 系统 ffmpeg 无损封装 `.m4a` 或合并 `.mp4`（写 `.part` 后原子改名到下载目录）→ ffprobe 校验（m4a 仅 AAC 音频流；mp4 恰好一条 H.264/HEVC 视频流 + 一条 AAC 音轨且时长误差 ≤1s）→ 更新 `video_exports`；`POST /api/video/exports/batch/{batch_id}/cancel` 取消批次内未完成任务；`DELETE /api/video/exports/{export_id}?delete_file=0|1` 删除导出记录（进行中任务先取消，可选同时删除本地文件）；`POST /api/video/exports/cleanup` 清理失败、已取消及已完成但本地文件不存在的记录；`GET /api/video/tools` 探测 ffmpeg/ffprobe。

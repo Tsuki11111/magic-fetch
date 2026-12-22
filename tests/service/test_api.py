@@ -43,7 +43,7 @@ def test_other_endpoints_require_token(client_factory) -> None:
         assert client.get("/api/sources", headers=HEADERS).status_code == 200
 
 
-def test_search_isolates_source_failure_and_persists(client_factory) -> None:
+def test_search_isolates_source_failure_and_does_not_persist(client_factory) -> None:
     good = FakeSource("good", "Good", tracks=[make_track("good", "1", title="晴天")])
     bad = FakeSource("bad", "Bad", error=SourceTimeoutError("请求音源超时，请稍后重试"))
     with client_factory([good, bad], per_source_timeout=0.5) as client:
@@ -51,13 +51,20 @@ def test_search_isolates_source_failure_and_persists(client_factory) -> None:
         assert response.status_code == 200
         body = response.json()
         assert [item["title"] for item in body["items"]] == ["晴天"]
-        assert body["items"][0]["id"] > 0
+        # v1.6：搜索结果不落库，返回待定会话临时 ID（负区间）
+        assert body["items"][0]["id"] < 0
+        assert body["items"][0]["downloaded"] is False
         assert body["failures"] == [{"source": "bad", "message": "请求音源超时，请稍后重试"}]
+
+        # 搜索不写入 tracks，也不进入历史
+        ctx = client.app.state.ctx
+        assert ctx.repository.list_tracks()[1] == 0
+        library = client.get("/api/library", headers=HEADERS).json()
+        assert library["total"] == 0
 
         # 重复搜索不产生重复行
         client.get("/api/search", params={"q": "晴天"}, headers=HEADERS)
-        library = client.get("/api/library", headers=HEADERS).json()
-        assert library["total"] == 1
+        assert ctx.repository.list_tracks()[1] == 0
 
         # sources 过滤参数
         filtered = client.get(
@@ -99,10 +106,24 @@ def test_library_filters_and_download_status(client_factory, tmp_path: Path) -> 
     ]
     good = FakeSource("good", "Good", tracks=tracks)
     with client_factory([good]) as client:
-        client.get("/api/search", params={"q": "周杰伦"}, headers=HEADERS)
+        searched = client.get("/api/search", params={"q": "周杰伦"}, headers=HEADERS).json()
+        ctx = client.app.state.ctx
+        repository = ctx.repository
+        # 历史只展示在线试听过的曲目：把搜索结果按原 ID 落库并写入不同的最近试听时间
+        played_at_by_title = {
+            "晴天": "2026-12-22T03:00:00+00:00",
+            "稻香": "2026-12-22T02:00:00+00:00",
+            "Lofi": "2026-12-22T01:00:00+00:00",
+        }
+        for item in searched["items"]:
+            record = ctx.pending_store.persist(item["id"], repository)
+            assert record is not None and record.id == item["id"]
+            repository.mark_track_played(record.id, played_at_by_title[record.title])
 
         all_items = client.get("/api/library", headers=HEADERS).json()
         assert all_items["total"] == 3
+        # 按最近试听时间倒序
+        assert [item["title"] for item in all_items["items"]] == ["晴天", "稻香", "Lofi"]
 
         by_query = client.get("/api/library", params={"q": "晴天"}, headers=HEADERS).json()
         assert by_query["total"] == 1 and by_query["items"][0]["title"] == "晴天"
@@ -111,8 +132,6 @@ def test_library_filters_and_download_status(client_factory, tmp_path: Path) -> 
         assert by_source["total"] == 3
 
         # 通过仓储模拟一个已完成下载
-        ctx = client.app.state.ctx
-        repository = ctx.repository
         records, _ = repository.list_tracks()
         track_id = next(item.id for item in records if item.title == "晴天")
         file_path = tmp_path / "晴天.mp3"

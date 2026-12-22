@@ -9,6 +9,7 @@ from music_fetch.config import AppConfig
 from music_fetch.download.manager import DownloadManager
 from music_fetch.library.repository import Repository
 from music_fetch.service.app import create_app
+from music_fetch.service.pending_tracks import PendingTrackStore
 from music_fetch.sources.registry import SourceRegistry
 from music_fetch.streaming.proxy import StreamProxy
 from tests.helpers import FakeSource, make_track
@@ -24,15 +25,18 @@ def build_client(tmp_path: Path, sources, stream_handler=None, download_handler=
     registry = SourceRegistry()
     for source in sources:
         registry.register(source)
+    store = PendingTrackStore()
     proxy = StreamProxy(
         repository,
         registry,
+        pending_store=store,
         transport=httpx.MockTransport(stream_handler or (lambda r: make_response(404))),
     )
     manager = DownloadManager(
         repository,
         registry,
         config,
+        pending_store=store,
         transport=httpx.MockTransport(
             download_handler or (lambda r: make_response(200, content=b"AUDIO"))
         ),
@@ -43,6 +47,7 @@ def build_client(tmp_path: Path, sources, stream_handler=None, download_handler=
         repository=repository,
         stream_proxy=proxy,
         download_manager=manager,
+        pending_store=store,
     )
     return TestClient(app)
 
@@ -131,6 +136,8 @@ def test_download_flow_and_delete_file(tmp_path: Path) -> None:
         active = client.get("/api/downloads", params={"active": 1}, headers=HEADERS).json()
         assert active["items"] == []
 
+        # 历史只展示在线试听过的曲目：模拟该曲目在线试听过
+        client.app.state.ctx.repository.mark_track_played(downloadable_id)
         library = client.get("/api/library", params={"status": "downloaded"}, headers=HEADERS).json()
         assert library["total"] == 1
         assert library["items"][0]["downloaded"] is True
@@ -192,6 +199,7 @@ def test_delete_file_after_download_dir_changed(tmp_path: Path) -> None:
         removed = client.delete(f"/api/tracks/{track_id}/file", headers=HEADERS)
         assert removed.status_code == 200 and removed.json() == {"removed": True}
         assert not file_path.exists()
+        client.app.state.ctx.repository.mark_track_played(track_id)
         library = client.get("/api/library", headers=HEADERS).json()
         track = next(item for item in library["items"] if item["id"] == track_id)
         assert track["downloaded"] is False

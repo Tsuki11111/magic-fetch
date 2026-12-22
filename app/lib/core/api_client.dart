@@ -147,6 +147,26 @@ class ApiClient {
     return LibraryResultDto.fromJson(await _getObject('/api/library', query: params));
   }
 
+  /// 通知服务端丢弃本轮未持久化的待定搜索结果（离开搜索页时调用）。
+  Future<int> clearSearchSession() async {
+    final response = await _send(
+      () => _http.delete(_uri('/api/search/session'), headers: _authHeaders),
+    );
+    final data = _decode(response);
+    if (data is Map<String, dynamic>) return ((data['removed'] as num?) ?? 0).toInt();
+    throw ApiException(response.statusCode, 'INVALID_RESPONSE', '服务返回数据格式异常');
+  }
+
+  /// 清空在线试听历史并清理未下载且无下载记录的曲目。
+  Future<HistoryClearDto> clearHistory() async {
+    final response = await _send(
+      () => _http.delete(_uri('/api/library/history'), headers: _authHeaders),
+    );
+    final data = _decode(response);
+    if (data is Map<String, dynamic>) return HistoryClearDto.fromJson(data);
+    throw ApiException(response.statusCode, 'INVALID_RESPONSE', '服务返回数据格式异常');
+  }
+
   Future<SettingsDto> getSettings() async =>
       SettingsDto.fromJson(await _getObject('/api/settings'));
 

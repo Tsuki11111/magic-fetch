@@ -454,3 +454,16 @@ class VideoExportBatchDto {
             .toList(),
       );
 }
+
+
+class HistoryClearDto {
+  const HistoryClearDto({required this.cleared, required this.removedTracks});
+
+  final int cleared;
+  final int removedTracks;
+
+  factory HistoryClearDto.fromJson(Map<String, dynamic> json) => HistoryClearDto(
+        cleared: ((json['cleared'] as num?) ?? 0).toInt(),
+        removedTracks: ((json['removed_tracks'] as num?) ?? 0).toInt(),
+      );
+}

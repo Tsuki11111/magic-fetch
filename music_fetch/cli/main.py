@@ -69,12 +69,17 @@ def build_parser() -> argparse.ArgumentParser:
     # 同时支持写在 serve 之后（Flutter/Sidecar 启动约定），SUPPRESS 避免覆盖全局 --data-dir
     serve.add_argument("--data-dir", default=argparse.SUPPRESS, help="数据目录（同全局 --data-dir）")
 
-    search = subcommands.add_parser("search", help="搜索曲目并写入本地曲库")
+    search = subcommands.add_parser(
+        "search", help="搜索曲目（结果不落库；可用 --download 按序号直接下载）"
+    )
     search.add_argument("keyword")
     search.add_argument("--limit", type=int, default=10)
     search.add_argument("--sources", help="限定音源，逗号分隔，如 audius,ccmixter")
+    search.add_argument(
+        "--download", metavar="序号", help="在同一进程内下载指定结果序号，逗号分隔，如 1,3"
+    )
 
-    download = subcommands.add_parser("download", help="按曲目 id 下载到本地")
+    download = subcommands.add_parser("download", help="按曲目 id 下载到本地（仅已落库曲目）")
     download.add_argument("track_ids", nargs="+", type=int)
 
     video = subcommands.add_parser(
@@ -164,49 +169,109 @@ def _serve(args: argparse.Namespace) -> int:
 
 
 async def _search(args: argparse.Namespace) -> int:
+    from music_fetch.service.pending_tracks import PendingTrackStore
+
     config = AppConfig.from_env(args.data_dir)
     config.ensure_directories()
     repository = Repository(config.db_path)
     repository.initialize()
     registry = create_default_registry()
-    service = SearchService(repository, registry)
+    pending_store = PendingTrackStore()
+    service = SearchService(repository, registry, pending_store=pending_store)
     source_filter = (
         [item.strip() for item in args.sources.split(",") if item.strip()] if args.sources else None
     )
     try:
         result = await service.search(args.keyword, limit=args.limit, sources=source_filter)
+        for failure in result.failures:
+            print(f"[失败源] {failure.source}: {failure.message}", file=sys.stderr)
+        if not result.items:
+            print("没有找到结果")
+            return 1
+
+        header = (
+            _pad("序号", 5)
+            + _pad("来源", 12)
+            + _pad("歌名", 34)
+            + _pad("歌手", 20)
+            + _pad("时长", 7)
+            + _pad("试听", 5)
+            + _pad("下载", 5)
+            + "曲目ID"
+        )
+        print(header)
+        for index, item in enumerate(result.items, start=1):
+            track = item.track
+            print(
+                _pad(index, 5)
+                + _pad(track.source, 12)
+                + _pad(track.title[:30], 34)
+                + _pad(track.artist[:16], 20)
+                + _pad(_format_duration(track.duration_ms), 7)
+                + _pad("是" if track.playable else "否", 5)
+                + _pad("是" if track.downloadable else "否", 5)
+                + str(item.id)
+            )
+
+        if not args.download:
+            return 0
+        selected = _parse_download_indices(args.download, len(result.items))
+        if not selected:
+            print(f"[错误] --download 序号无效：{args.download}", file=sys.stderr)
+            return 1
+        track_ids = [result.items[index - 1].id for index in selected]
+        manager = DownloadManager(repository, registry, config, pending_store=pending_store)
+        manager.start()
+        try:
+            return await _run_download_tasks(manager, track_ids)
+        finally:
+            await manager.stop()
     finally:
         await registry.aclose()
 
-    for failure in result.failures:
-        print(f"[失败源] {failure.source}: {failure.message}", file=sys.stderr)
-    if not result.records:
-        print("没有找到结果")
-        return 1
 
-    header = (
-        _pad("序号", 5)
-        + _pad("来源", 12)
-        + _pad("歌名", 34)
-        + _pad("歌手", 20)
-        + _pad("时长", 7)
-        + _pad("试听", 5)
-        + _pad("下载", 5)
-        + "曲目ID"
-    )
-    print(header)
-    for index, record in enumerate(result.records, start=1):
-        print(
-            _pad(index, 5)
-            + _pad(record.source, 12)
-            + _pad(record.title[:30], 34)
-            + _pad(record.artist[:16], 20)
-            + _pad(_format_duration(record.duration_ms), 7)
-            + _pad("是" if record.playable else "否", 5)
-            + _pad("是" if record.downloadable else "否", 5)
-            + str(record.id)
-        )
-    return 0
+def _parse_download_indices(raw: str, total: int) -> list[int]:
+    """解析 --download 的逗号分隔序号（1 起，去重保序）；非法返回空列表。"""
+    indices: list[int] = []
+    for part in raw.split(","):
+        text = part.strip()
+        if not text:
+            continue
+        if not text.isdigit():
+            return []
+        value = int(text)
+        if value < 1 or value > total:
+            return []
+        if value not in indices:
+            indices.append(value)
+    return indices
+
+
+async def _run_download_tasks(manager: DownloadManager, track_ids: list[int]) -> int:
+    """把曲目加入下载队列并等待完成，返回退出码。"""
+    try:
+        tasks = manager.create_tasks(track_ids)
+    except ApiError as error:
+        print(f"[错误] {error.message}", file=sys.stderr)
+        return 1
+    pending = {task.id for task in tasks}
+    exit_code = 0
+    while pending:
+        await asyncio.sleep(0.2)
+        for task_id in list(pending):
+            current = manager.get_download(task_id)
+            if current is None or current.status not in (
+                DownloadStatus.PENDING.value,
+                DownloadStatus.DOWNLOADING.value,
+            ):
+                pending.discard(task_id)
+                if current is None or current.status != DownloadStatus.DONE.value:
+                    exit_code = 1
+                    reason = current.error if current else "任务不存在"
+                    print(f"[失败] 任务 {task_id}: {reason}", file=sys.stderr)
+                else:
+                    print(f"[完成] {current.title} -> {current.file_path}")
+    return exit_code
 
 
 async def _download(args: argparse.Namespace) -> int:
@@ -218,29 +283,7 @@ async def _download(args: argparse.Namespace) -> int:
     manager = DownloadManager(repository, registry, config)
     manager.start()
     try:
-        try:
-            tasks = manager.create_tasks(list(args.track_ids))
-        except ApiError as error:
-            print(f"[错误] {error.message}", file=sys.stderr)
-            return 1
-        pending = {task.id for task in tasks}
-        exit_code = 0
-        while pending:
-            await asyncio.sleep(0.2)
-            for task_id in list(pending):
-                current = manager.get_download(task_id)
-                if current is None or current.status not in (
-                    DownloadStatus.PENDING.value,
-                    DownloadStatus.DOWNLOADING.value,
-                ):
-                    pending.discard(task_id)
-                    if current is None or current.status != DownloadStatus.DONE.value:
-                        exit_code = 1
-                        reason = current.error if current else "任务不存在"
-                        print(f"[失败] 任务 {task_id}: {reason}", file=sys.stderr)
-                    else:
-                        print(f"[完成] {current.title} -> {current.file_path}")
-        return exit_code
+        return await _run_download_tasks(manager, list(args.track_ids))
     finally:
         await manager.stop()
         await registry.aclose()

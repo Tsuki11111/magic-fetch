@@ -50,6 +50,15 @@ class LibraryResponse(BaseModel):
     total: int
 
 
+class HistoryClearDTO(BaseModel):
+    cleared: int
+    removed_tracks: int
+
+
+class SearchSessionClearDTO(BaseModel):
+    removed: int
+
+
 class SettingsDTO(BaseModel):
     download_dir: str
     data_dir: str

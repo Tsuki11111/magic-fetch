@@ -1,4 +1,4 @@
-/// 曲库页状态：本地搜索、来源/下载状态筛选、分页加载、删除本地文件。
+/// 历史页状态：本地搜索、来源/下载状态筛选、分页加载、删除本地文件。
 library;
 
 import 'package:flutter/foundation.dart';
@@ -87,6 +87,36 @@ class LibraryController extends ChangeNotifier {
     }
     loadingMore = false;
     _safeNotify();
+  }
+
+  /// 清空试听历史并清理未下载且无下载记录的曲目；成功返回结果，失败设置 error 并返回 null。
+  Future<HistoryClearDto?> clearHistory() async {
+    final api = _app.client;
+    if (api == null) {
+      error = '本地服务未就绪';
+      _safeNotify();
+      return null;
+    }
+    try {
+      final result = await api.clearHistory();
+      _requestSeq++;
+      query = '';
+      sourceFilter = null;
+      statusFilter = 'all';
+      items = const [];
+      total = 0;
+      error = null;
+      loading = false;
+      loadingMore = false;
+      hasLoadedOnce = true;
+      _page = 1;
+      _safeNotify();
+      return result;
+    } on ApiException catch (e) {
+      error = e.message;
+      _safeNotify();
+      return null;
+    }
   }
 
   Future<void> setQuery(String value) {

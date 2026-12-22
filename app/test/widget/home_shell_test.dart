@@ -11,8 +11,13 @@ import '../helpers/test_app.dart';
 
 void main() {
   testWidgets('就绪后展示导航栏、五个页面与底部播放条', (tester) async {
+    var sessionClears = 0;
     final app = createTestApp((request) async {
       final path = request.url.path;
+      if (path == '/api/search/session' && request.method == 'DELETE') {
+        sessionClears += 1;
+        return jsonResponse({'removed': 0});
+      }
       if (path == '/api/sources') {
         return jsonResponse([
           {
@@ -48,9 +53,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(AppSidebar), findsOneWidget);
+    expect(find.text('本地服务已连接'), findsOneWidget);
+    expect(find.text('v1.6'), findsOneWidget);
     expect(find.text('搜索'), findsWidgets);
-    expect(find.text('曲库'), findsWidgets);
+    expect(find.text('历史'), findsWidgets);
     expect(find.text('本地'), findsWidgets);
     expect(find.text('视频'), findsWidgets);
     expect(find.text('设置'), findsWidgets);
@@ -59,9 +66,11 @@ void main() {
     expect(find.widgetWithText(FilterChip, '网易云音乐'), findsOneWidget);
     expect(find.widgetWithText(FilterChip, 'Audius'), findsOneWidget);
 
-    await tester.tap(find.text('曲库').first);
+    await tester.tap(find.text('历史').first);
     await tester.pumpAndSettle();
-    expect(find.text('曲库还是空的，去「搜索」页搜首歌吧'), findsOneWidget);
+    expect(find.text('还没有历史记录，去「搜索」页搜首歌吧'), findsOneWidget);
+    // 离开搜索页时通知服务端丢弃本轮未持久化的待定搜索结果
+    expect(sessionClears, 1);
 
     await tester.tap(find.text('本地').first);
     await tester.pumpAndSettle();

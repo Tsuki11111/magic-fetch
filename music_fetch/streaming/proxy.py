@@ -10,9 +10,10 @@ from typing import AsyncIterator
 import httpx
 
 from music_fetch.domain.errors import MusicFetchError, TrackNotPlayableError
-from music_fetch.domain.models import StreamInfo
-from music_fetch.library.repository import Repository, TrackRecord
+from music_fetch.domain.models import StreamInfo, Track
+from music_fetch.library.repository import Repository
 from music_fetch.service.errors import ApiError
+from music_fetch.service.pending_tracks import PendingTrackStore
 from music_fetch.sources.base import DEFAULT_USER_AGENT
 from music_fetch.sources.registry import SourceRegistry
 
@@ -35,11 +36,13 @@ class StreamProxy:
         repository: Repository,
         registry: SourceRegistry,
         *,
+        pending_store: PendingTrackStore | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
         cache_margin_seconds: int = 60,
     ) -> None:
         self._repository = repository
         self._registry = registry
+        self._pending = pending_store
         self._cache_margin_seconds = cache_margin_seconds
         self._cache: dict[int, StreamInfo] = {}
         self._client = httpx.AsyncClient(
@@ -63,21 +66,28 @@ class StreamProxy:
             expires_at = expires_at.replace(tzinfo=timezone.utc)
         return datetime.now(timezone.utc) + timedelta(seconds=self._cache_margin_seconds) < expires_at
 
-    async def _resolve(self, record: TrackRecord, *, force: bool = False) -> StreamInfo:
+    async def _resolve(
+        self,
+        track_id: int,
+        source_name: str,
+        track: Track,
+        *,
+        force: bool = False,
+    ) -> StreamInfo:
         if not force:
-            cached = self._cache.get(record.id)
+            cached = self._cache.get(track_id)
             if cached is not None and self._is_fresh(cached):
                 return cached
-        source = self._registry.get(record.source)
+        source = self._registry.get(source_name)
         if source is None:
             raise ApiError(502, "SOURCE_NOT_FOUND", "对应的音源不可用")
         try:
-            info = await source.resolve_stream(record.to_track())
+            info = await source.resolve_stream(track)
         except TrackNotPlayableError as error:
             raise ApiError(409, "TRACK_NOT_PLAYABLE", error.user_message) from error
         except MusicFetchError as error:
             raise ApiError(502, "STREAM_UNAVAILABLE", error.user_message) from error
-        self._cache[record.id] = info
+        self._cache[track_id] = info
         return info
 
     async def open_stream(
@@ -87,13 +97,27 @@ class StreamProxy:
         method: str = "GET",
         range_header: str | None = None,
     ) -> StreamHandle:
+        is_head = method.upper() == "HEAD"
         record = self._repository.get_track(track_id)
-        if record is None:
-            raise ApiError(404, "TRACK_NOT_FOUND", "曲目不存在")
-        if not record.playable:
-            raise ApiError(409, "TRACK_NOT_PLAYABLE", record.unavailable_reason or "该曲目暂不可播放")
+        pending_track: Track | None = None
+        if record is not None:
+            source_name = record.source
+            track = record.to_track()
+            playable = record.playable
+            unavailable_reason = record.unavailable_reason
+        else:
+            # 待定搜索曲目：先只读解析，拉流成功后再按原 ID 落库（HEAD 不落库）。
+            pending_track = self._pending.get(track_id) if self._pending is not None else None
+            if pending_track is None:
+                raise ApiError(404, "TRACK_NOT_FOUND", "曲目不存在")
+            source_name = pending_track.source
+            track = pending_track
+            playable = pending_track.playable
+            unavailable_reason = pending_track.unavailable_reason
+        if not playable:
+            raise ApiError(409, "TRACK_NOT_PLAYABLE", unavailable_reason or "该曲目暂不可播放")
 
-        stream_info = await self._resolve(record)
+        stream_info = await self._resolve(track_id, source_name, track)
         response: httpx.Response | None = None
         for attempt in range(2):
             upstream_headers = dict(stream_info.headers)
@@ -112,7 +136,7 @@ class StreamProxy:
                 await response.aclose()
                 response = None
                 self.invalidate(track_id)
-                stream_info = await self._resolve(record, force=True)
+                stream_info = await self._resolve(track_id, source_name, track, force=True)
                 continue
             if response.status_code >= 400:
                 status = response.status_code
@@ -132,9 +156,14 @@ class StreamProxy:
             if name in response.headers:
                 headers[name.title()] = response.headers[name]
 
-        if method.upper() == "HEAD":
+        if is_head:
             await response.aclose()
             return StreamHandle(status_code=response.status_code, headers=headers, body=None, close=_noop)
+
+        # 在线试听成功开始：待定曲目按原 ID 落库，并记录/更新最近试听时间。
+        if pending_track is not None and self._pending is not None:
+            self._pending.persist(track_id, self._repository)
+        self._repository.mark_track_played(track_id)
 
         async def body() -> AsyncIterator[bytes]:
             try:

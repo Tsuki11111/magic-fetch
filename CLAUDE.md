@@ -2,8 +2,8 @@
 
 ## 项目是什么
 
-个人用的音乐搜索聚合、选择性下载与本地曲库播放工具：Python 3.12 负责多源搜索、SQLite 入库与下载，Flutter 负责轻量本地曲库与播放；v1.1 新增 B 站视频音频导出（解析公开视频 → 下载 AAC 音轨 → 系统 ffmpeg 无损封装为纯音频 `.m4a`），v1.5 新增 B 站视频 MP4 导出与多 P/合集批量（DASH 视频流 + AAC 音轨 → ffmpeg `-c copy` 合并 `.mp4`，单次 ≤50 项）。
-当前阶段：M1–M7 + v1.1 + v1.3 本地目录打开/删除修复 + v1.4「本地」页 + 播放卡顿修复 + 单实例限制 + 白名单修复 + 视频页文件定位 + 风控提示 + v1.5 MP4 导出/批量 + 视频导出记录删除/清理已完成（Python 端 7 个内置音源 + FastAPI 服务/流代理/下载/视频导出/CLI，227 项 pytest；Flutter Windows 应用含 SidecarManager/搜索/曲库/本地/视频/下载/播放器/设置，86 项 flutter test，`flutter analyze` 0 问题；`scripts/build_windows.ps1` 一键打包产出 `dist/music-fetch-windows-x64.zip` 约 35.3MB，解压即可运行）。
+个人用的音乐搜索聚合、选择性下载与本地曲库播放工具：Python 3.12 负责多源搜索、SQLite 入库与下载，Flutter 负责轻量本地曲库与播放；v1.1 新增 B 站视频音频导出（解析公开视频 → 下载 AAC 音轨 → 系统 ffmpeg 无损封装为纯音频 `.m4a`），v1.5 新增 B 站视频 MP4 导出与多 P/合集批量（DASH 视频流 + AAC 音轨 → ffmpeg `-c copy` 合并 `.mp4`，单次 ≤50 项），v1.6 起「历史」仅保留在线试听过的曲目并支持清空历史、搜索抓取结果不落库（仅试听成功或下载入队时持久化）、搜索页默认单曲「下载」+ 可选多选模式、设置页数据目录可打开本地目录。
+当前阶段：M1–M7 + v1.1 + v1.3 本地目录打开/删除修复 + v1.4「本地」页 + 播放卡顿修复 + 单实例限制 + 白名单修复 + 视频页文件定位 + 风控提示 + v1.5 MP4 导出/批量 + 视频导出记录删除/清理 + 简约蓝白粉 UI + v1.6 播放历史/搜索会话已完成（Python 端 7 个内置音源 + FastAPI 服务/流代理/下载/视频导出/CLI，239 项 pytest；Flutter Windows 应用含 SidecarManager/搜索/历史/本地/视频/下载/播放器/设置，96 项 flutter test，`flutter analyze` 0 问题；`scripts/build_windows.ps1` 一键打包产出 `dist/music-fetch-windows-x64.zip` 约 35.3MB，解压即可运行）。
 形态：Windows 桌面优先，Flutter Windows 应用 + 随包 Python FastAPI sidecar，打包为可执行程序。
 硬约束：仅限个人学习研究；公开源只对标记可下载的条目开放下载，主流平台适配器只做公开可访问内容，不做 VIP/付费/DRM/验证码绕过。酷狗匿名取流需登录，当前仅元数据适配器。B 站功能只处理匿名公开内容（单视频、多 P 投稿或公开合集，批量仅 MP4 且单次 ≤50 项，不做 UP 主空间/系列/收藏夹/全站抓取），不传 Cookie/账号参数，VIP/付费/充电/登录可见/风控校验内容直接失败并给中文原因，不绕过；音视频下载地址都过域名白名单。
 
@@ -24,22 +24,23 @@
 在项目根目录 `music-fetch/` 下执行（venv 为 `.venv`，Python 3.12.3）：
 
 - 装依赖：`./.venv/Scripts/python.exe -m pip install -r requirements-dev.txt`（含 pytest、pytest-asyncio、pyinstaller；运行时依赖含 `yt-dlp==2026.12.12`）
-- 全部 Python 测试：`./.venv/Scripts/python.exe -m pytest -q`（227 项；适配器/解析/下载测试用 mock，不访问真实站点；ffmpeg 集成测试在本机有 ffmpeg 时运行）
+- 全部 Python 测试：`./.venv/Scripts/python.exe -m pytest -q`（239 项；适配器/解析/下载测试用 mock，不访问真实站点；ffmpeg 集成测试在本机有 ffmpeg 时运行）
 - 本地服务：`./.venv/Scripts/python.exe -m music_fetch serve --port 8765 --token <token>`（`--data-dir` 可写在 `serve` 前或后；默认数据目录 `%LOCALAPPDATA%\music-fetch`，可用环境变量 `MUSIC_FETCH_DATA_DIR` 覆盖；token 也可用 `MUSIC_FETCH_TOKEN`）
-- CLI 搜索：`./.venv/Scripts/python.exe -m music_fetch search "关键词" --limit 5 --sources netease,qqmusic`
-- CLI 下载：`./.venv/Scripts/python.exe -m music_fetch download <track_id>`
+- CLI 搜索：`./.venv/Scripts/python.exe -m music_fetch search "关键词" --limit 5 --sources netease,qqmusic`（结果不落库；可加 `--download 1,3` 按结果序号在同一进程内下载）
+- CLI 下载：`./.venv/Scripts/python.exe -m music_fetch download <track_id>`（仅已落库曲目）
 - CLI 视频导出：`./.venv/Scripts/python.exe -m music_fetch video "https://www.bilibili.com/video/BV1h7C1z6E3c"`（默认 `--format m4a`；`--format mp4` 导出视频，多 P 无 `?p=` 或合集链接自动批量导出全部 MP4；也接受 BV 号、av 号、b23.tv 短链、`?p=N`；需要系统 `ffmpeg`/`ffprobe`）
 - 构建 sidecar：`./.venv/Scripts/python.exe -m PyInstaller --noconfirm --clean packaging/server.spec` → `dist/music-fetch-server/`（约 38MB；必须打包 `music_fetch/library/migrations/*.sql`，并 `collect_submodules("yt_dlp")`，见 spec）
 - Flutter 静态检查：`cd app && /d/flutter-sdk/flutter/bin/flutter analyze`（需设置镜像环境变量，见环境坑）
-- Flutter 测试：`cd app && /d/flutter-sdk/flutter/bin/flutter test`（86 项）
+- Flutter 测试：`cd app && /d/flutter-sdk/flutter/bin/flutter test`（96 项）
 - Flutter 构建：`cd app && /d/flutter-sdk/flutter/bin/flutter build windows --release`
 - 一键打包绿色包：`powershell -ExecutionPolicy Bypass -File scripts/build_windows.ps1` → `dist/music-fetch-windows-x64.zip`
 - 静态检查 / Lint（Python）：尚未配置（P1）
 
 ## 架构（只写从代码里读不出来的）
 
-- 详见 `docs/design/0001-mvp-architecture.md`、`docs/design/0002-bilibili-audio-export.md`、`docs/design/0003-bilibili-video-mp4-export.md` 与 `docs/architecture.md`。
+- 详见 `docs/design/0001-mvp-architecture.md`、`docs/design/0002-bilibili-audio-export.md`、`docs/design/0003-bilibili-video-mp4-export.md`、`docs/design/0004-play-history-and-search-session.md` 与 `docs/architecture.md`。
 - `music_fetch/`：`domain/`（Track/StreamInfo/DownloadInfo/MusicSource/SourceError）、`sources/`（7 个适配器 + `HttpSource` 基类 + `registry.py`）、`library/`（Repository + SQLite 迁移）、`service/`（FastAPI 路由/DTO/服务）、`download/`（DownloadManager + 文件名清洗）、`streaming/`（流代理 + Range + 过期重试）、`video/`（`url.py` 链接规范化（单条/多 P/合集）/ `resolver.py` yt-dlp 匿名解析（含视频流候选与 flat 列表）/ `downloader.py` httpx 白名单下载（`MediaStreamDownloader`）/ `tools.py` ffmpeg+ffprobe 封装与校验 / `pipelines.py` 音轨/视频导出流水线策略 / `manager.py` 导出任务状态机与批量）、`cli/`。
+- v1.6 搜索会话与历史：`service/pending_tracks.py` 的 `PendingTrackStore` 在内存保存本轮搜索抓取结果（临时 ID 为 `-(2^52)` 起递减的保留负区间）；搜索不再直接写 `tracks`，只有在线试听成功（`StreamProxy.open_stream` 非 HEAD 且上游成功，先按原临时 ID 落库再写 `played_at`）或加入下载队列（`DownloadManager.create_tasks` 按原临时 ID 落库）才持久化；新搜索/`DELETE /api/search/session`（Flutter 离开搜索页时调用）/服务重启丢弃未持久化结果。`GET /api/library` 只返回 `played_at IS NOT NULL` 的在线试听曲目并按最近试听倒序；`DELETE /api/library/history` 清空 `played_at` 并删除无下载记录的曲目（不删本地文件/下载记录）。迁移 `0004_play_history.sql` 增加 `played_at` 并清理旧版仅搜索无下载记录的曲目；`tracks` 允许显式负 rowid 落库且不影响后续自增。注意 `PendingTrackStore` 定义了 `__len__`，空实例在布尔判断中为假值：判断是否已传入必须用 `is not None`，不要写 `pending_store or PendingTrackStore()`（会意外新建空 store 导致待定曲目丢失）。
 - 业务层只依赖 `MusicSource` 抽象，不直接依赖具体站点 HTTP；站点差异封装在适配器内。
 - 视频导出：`VideoExportManager` 只依赖 `VideoUrlNormalizer`、`VideoResolver`、`MediaToolchain`、`MediaStreamDownloader` 抽象，按任务 `format` 分派到 `AudioExportPipeline`/`VideoExportPipeline`；yt-dlp 只在 `YtDlpVideoResolver` 内、ffmpeg 只在 `SystemMediaToolchain` 内调用。任务状态 `pending → resolving → downloading → transcoding → done`（失败 `failed`、取消 `cancelled`），重启时把中断中的任务置 `failed`。批量任务仅 MP4：多 P/合集解析为 `ResolvedPlaylist`，`create_batch` 复用已有记录、新任务同一 `batch_id` 且 `batch_index` 从 1 起；`POST /api/video/exports/batch/{batch_id}/cancel` 取消批次内未完成任务；`DELETE /api/video/exports/{id}?delete_file=0|1` 删除导出记录（活跃任务先取消并清理临时文件，可选同时删除本地文件），`POST /api/video/exports/cleanup` 清理失败/已取消/已完成但本地文件不存在的记录（不删除本地文件，返回 `{"removed": n}`）。
 - 各平台免费判定口径与接口细节见设计文档 §4.1；拿不准一律置 `playable/downloadable=False` 并写中文 `unavailable_reason`。
@@ -107,9 +108,9 @@
 - PyInstaller 打包 yt-dlp 必须在 `packaging/server.spec` 的 `hiddenimports` 里 `collect_submodules("yt_dlp")`（提取器按模块名动态加载）；加入后 sidecar 约 38MB、zip 约 34MB。
 - yt-dlp 固定在 `2026.12.12`，选项里禁止出现 cookies/cookiesfrombrowser/cookiefile/账号参数；音视频下载地址域名白名单在 `video/downloader.py`（`bilivideo.com`/`bilivideo.cn`/`akamaized.net`/`acgvideo.com`/`mountaintoys.cn`，其中 `mountaintoys.cn` 是 B 站自有 PCDN 域名）。选流函数在 `pipelines.py`：候选视频流按 `(min(w,h), w*h, AVC 优先, 码率)` 降序、音轨按码率降序，各自取第一条白名单内的流，最高画质/码率落在未知 CDN 上时回退到较低档白名单流；全部不在白名单内才失败。视频流只收 avc1/hev1/hvc1（忽略 av01/FLV），ffmpeg 用 `-c copy` 合并，HEVC 加 `-tag:v hvc1`，产物经 `inspect_mp4` 校验（恰好一条 H.264/HEVC 视频流 + 一条 AAC 音轨 + 时长误差 ≤1000ms）。
 - Flutter 测试注意：存在活跃导出任务（pending/resolving/downloading/transcoding）时控制器会起 600ms 轮询定时器，组件测试不要用 `pumpAndSettle` 等它结束，用 `pump(Duration)` 并在结束前让任务进入终态或调用 `app.dispose`。
-- UI 主题集中在 `app/lib/app.dart` 的 `_buildTheme`；四个页面统一 `Center + ConstrainedBox(maxWidth: 1040)` 保持切换时左边缘对齐。给按钮/标签/导航设置自定义 `TextStyle` 时要基于 `textTheme`（`text.labelLarge` 等）保留 `fontFamily`，否则测试环境会落到 Ahem 字体显示成方块。
+- UI 主题集中在 `app/lib/theme/app_theme.dart`（`AppPalette` 调色板 `ThemeExtension` + `buildAppTheme`）：简约蓝白粉风格，蓝色用于主操作/激活项/进度，粉色只用于正在播放/已选中/徽标等强调，白色画布配浅灰蓝面板；`app/lib/app.dart` 的 `AppSidebar` 为 224px 浅色侧栏，`PlayerBar` 只占右侧内容列底部。五个页面统一 `Center + ConstrainedBox(maxWidth: 1040)` 保持切换时左边缘对齐；页面颜色统一从 `AppPalette.of(context)` 取，不要直接拿 `scheme.primary` 当文字色（深色主题下实心蓝与文字蓝不同）。给按钮/标签/导航设置自定义 `TextStyle` 时要基于 `textTheme`（`text.labelLarge` 等）保留 `fontFamily`，否则测试环境会落到 Ahem 字体显示成方块。
 - 中文字体：`ThemeData` 显式设置 `fontFamily: 'Microsoft YaHei UI'` + `fontFamilyFallback: ['Microsoft YaHei', 'Segoe UI', 'sans-serif']`。不指定时 Flutter Windows 的中文回退字体会落到黑体/Noto 一类，字形观感与 Windows 界面不一致（标题偏细、笔画显得异常）。
-- 打开本地目录由 Flutter 端 `app/lib/core/folder_opener.dart` 的 `FolderOpener`/`WindowsFolderOpener` 负责（`explorer.exe` 打开目录、`explorer.exe /select, <文件>` 定位文件）；`AppController` 构造可注入 `folderOpener`，组件测试用 `FakeFolderOpener`；曲库页与视频页已完成导出记录的「在本地目录打开」按钮都走 `revealFile` 定位文件。删除下载/导出文件按数据库记录里的 `file_path` 执行，不校验当前下载目录。
+- 打开本地目录由 Flutter 端 `app/lib/core/folder_opener.dart` 的 `FolderOpener`/`WindowsFolderOpener` 负责（`explorer.exe` 打开目录、`explorer.exe /select, <文件>` 定位文件）；`AppController` 构造可注入 `folderOpener`，组件测试用 `FakeFolderOpener`；历史页与视频页已完成导出记录的「在本地目录打开」按钮都走 `revealFile` 定位文件。删除下载/导出文件按数据库记录里的 `file_path` 执行，不校验当前下载目录。
 - 「本地」页在 Flutter 端扫描下载目录（`core/local_music_scanner.dart` 的 `LocalMusicScanner`/`IoLocalMusicScanner`，测试用 `FakeLocalMusicScanner`），只通过 `GET /api/settings` 取当前 `download_dir`；只列顶层目录、不递归子目录。
-- 播放性能：audioplayers 6.8.1 默认 `FramePositionUpdater` 每帧经平台通道查询进度（约 60 次/秒），`AudioplayersBackend` 构造时改用 `TimerPositionUpdater`（250ms）；`PlayerController` 对重复的进度/时长/播放状态事件不重复通知。搜索/曲库/本地页用 `context.select<PlayerController, PlaybackSelection>` 只订阅「当前曲目 + 播放状态」，进度变化只刷新底部 `PlayerBar`，不要在列表页用 `context.watch<PlayerController>()`。
+- 播放性能：audioplayers 6.8.1 默认 `FramePositionUpdater` 每帧经平台通道查询进度（约 60 次/秒），`AudioplayersBackend` 构造时改用 `TimerPositionUpdater`（250ms）；`PlayerController` 对重复的进度/时长/播放状态事件不重复通知。搜索/历史/本地页用 `context.select<PlayerController, PlaybackSelection>` 只订阅「当前曲目 + 播放状态」，进度变化只刷新底部 `PlayerBar`，不要在列表页用 `context.watch<PlayerController>()`。
 - 单实例：`app/windows/runner/main.cpp` 在创建窗口前用命名互斥量 `Local\MusicFetchApp_SingleInstance` 检查，第二实例会尝试 `FindWindowW` 激活/恢复已有窗口（按窗口类 `FLUTTER_RUNNER_WIN32_WINDOW` + 标题 `music_fetch_app`）后直接退出，不会拉起第二个 sidecar；进程退出时系统自动释放互斥量。runner 使用 `/W4 /WX` 且未开 `/utf-8`，`main.cpp` 新增注释保持 ASCII，改 runner 后需重新执行构建脚本。

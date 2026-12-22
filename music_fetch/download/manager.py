@@ -13,8 +13,9 @@ from music_fetch.config import AppConfig
 from music_fetch.domain.errors import MusicFetchError, SourceError
 from music_fetch.domain.models import DownloadStatus
 from music_fetch.download.filename import build_filename, ensure_within_directory, unique_path
-from music_fetch.library.repository import DownloadRecord, Repository
+from music_fetch.library.repository import DownloadRecord, Repository, TrackRecord
 from music_fetch.service.errors import ApiError
+from music_fetch.service.pending_tracks import PendingTrackStore
 from music_fetch.service.schemas import DownloadDTO
 from music_fetch.sources.base import DEFAULT_USER_AGENT
 from music_fetch.sources.registry import SourceRegistry
@@ -33,12 +34,14 @@ class DownloadManager:
         registry: SourceRegistry,
         config: AppConfig,
         *,
+        pending_store: PendingTrackStore | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
         chunk_size: int = 64 * 1024,
     ) -> None:
         self._repository = repository
         self._registry = registry
         self._config = config
+        self._pending = pending_store
         self._queue: asyncio.Queue[int] = asyncio.Queue()
         self._worker: asyncio.Task[None] | None = None
         self._cancel_requested: set[int] = set()
@@ -73,11 +76,20 @@ class DownloadManager:
 
     # ---------- 对外操作 ----------
 
+    def _resolve_track(self, track_id: int) -> TrackRecord | None:
+        """取曲目记录：待定搜索曲目按原 ID 落库后返回。"""
+        track = self._repository.get_track(track_id)
+        if track is not None:
+            return track
+        if self._pending is not None:
+            return self._pending.persist(track_id, self._repository)
+        return None
+
     def create_tasks(self, track_ids: list[int]) -> list[DownloadDTO]:
         """校验并创建下载任务；已有进行中/已完成任务时复用。"""
         tracks = []
         for track_id in track_ids:
-            track = self._repository.get_track(track_id)
+            track = self._resolve_track(track_id)
             if track is None:
                 raise ApiError(404, "TRACK_NOT_FOUND", "曲目不存在")
             if not track.downloadable:

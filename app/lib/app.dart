@@ -16,6 +16,7 @@ import 'features/search/search_page.dart';
 import 'features/settings/settings_page.dart';
 import 'features/video/video_controller.dart';
 import 'features/video/video_page.dart';
+import 'theme/app_theme.dart';
 
 class MusicFetchApp extends StatelessWidget {
   const MusicFetchApp({super.key});
@@ -36,166 +37,11 @@ class MusicFetchApp extends StatelessWidget {
       child: MaterialApp(
         title: 'music-fetch',
         debugShowCheckedModeBanner: false,
-        theme: _buildTheme(Brightness.light),
-        darkTheme: _buildTheme(Brightness.dark),
+        theme: buildAppTheme(Brightness.light),
+        darkTheme: buildAppTheme(Brightness.dark),
         themeMode: ThemeMode.system,
         home: const HomeShell(),
       ),
-    );
-  }
-
-  ThemeData _buildTheme(Brightness brightness) {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF5B5BD6),
-      brightness: brightness,
-    );
-    // 显式指定中文字体：不指定时 Flutter 会自行回退到黑体/Noto 等字体，
-    // 与系统界面不一致且中文粗细观感异常。
-    final base = ThemeData(
-      useMaterial3: true,
-      colorScheme: scheme,
-      visualDensity: VisualDensity.compact,
-      fontFamily: 'Microsoft YaHei UI',
-      fontFamilyFallback: const <String>['Microsoft YaHei', 'Segoe UI', 'sans-serif'],
-    );
-    final text = base.textTheme.apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface);
-    return base.copyWith(
-      textTheme: text.copyWith(
-        headlineSmall: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.4),
-        titleLarge: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-        titleMedium: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-        titleSmall: text.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
-        isDense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        hintStyle: TextStyle(color: scheme.onSurfaceVariant.withValues(alpha: 0.72)),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: scheme.outlineVariant),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: scheme.outlineVariant),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: scheme.primary, width: 1.6),
-        ),
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(0, 42),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          side: BorderSide(color: scheme.outlineVariant),
-          textStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
-        ),
-      ),
-      textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          textStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
-        ),
-      ),
-      iconButtonTheme: IconButtonThemeData(
-        style: IconButton.styleFrom(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        ),
-      ),
-      cardTheme: CardThemeData(
-        elevation: 0,
-        color: scheme.surfaceContainerLow,
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.7)),
-        ),
-      ),
-      chipTheme: ChipThemeData(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-        side: BorderSide(color: scheme.outlineVariant),
-        backgroundColor: scheme.surfaceContainerLow,
-        selectedColor: scheme.primaryContainer,
-        showCheckmark: false,
-        labelStyle: text.labelMedium?.copyWith(
-          fontSize: 13,
-          fontWeight: FontWeight.w500,
-          color: scheme.onSurfaceVariant,
-        ),
-        secondaryLabelStyle: text.labelMedium?.copyWith(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          color: scheme.onPrimaryContainer,
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      ),
-      navigationRailTheme: NavigationRailThemeData(
-        backgroundColor: scheme.surfaceContainerLow,
-        indicatorColor: scheme.primaryContainer,
-        indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        minWidth: 76,
-        selectedIconTheme: IconThemeData(color: scheme.onPrimaryContainer, size: 24),
-        unselectedIconTheme: IconThemeData(color: scheme.onSurfaceVariant, size: 24),
-        selectedLabelTextStyle: text.labelSmall?.copyWith(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: scheme.onSurface,
-        ),
-        unselectedLabelTextStyle: text.labelSmall?.copyWith(
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
-          color: scheme.onSurfaceVariant,
-        ),
-      ),
-      dividerTheme: DividerThemeData(color: scheme.outlineVariant.withValues(alpha: 0.6), thickness: 1, space: 1),
-      dialogTheme: DialogThemeData(
-        backgroundColor: scheme.surfaceContainerHigh,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      ),
-      snackBarTheme: SnackBarThemeData(
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        elevation: 2,
-      ),
-      tooltipTheme: TooltipThemeData(
-        decoration: BoxDecoration(color: scheme.inverseSurface, borderRadius: BorderRadius.circular(8)),
-        textStyle: TextStyle(color: scheme.onInverseSurface, fontSize: 12),
-      ),
-      progressIndicatorTheme: ProgressIndicatorThemeData(
-        color: scheme.primary,
-        linearTrackColor: scheme.surfaceContainerHighest,
-        linearMinHeight: 5,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      sliderTheme: SliderThemeData(
-        trackHeight: 4,
-        activeTrackColor: scheme.primary,
-        inactiveTrackColor: scheme.surfaceContainerHighest,
-        thumbColor: scheme.primary,
-        overlayColor: scheme.primary.withValues(alpha: 0.12),
-        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-        overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
-      ),
-      scrollbarTheme: ScrollbarThemeData(
-        thickness: WidgetStateProperty.all(6),
-        radius: const Radius.circular(999),
-        thumbColor: WidgetStateProperty.all(scheme.outlineVariant),
-      ),
-      checkboxTheme: CheckboxThemeData(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-        side: BorderSide(color: scheme.outline, width: 1.6),
-      ),
-      listTileTheme: ListTileThemeData(iconColor: scheme.onSurfaceVariant),
     );
   }
 }
@@ -249,6 +95,22 @@ class _HomeShellState extends State<HomeShell> {
     });
   }
 
+  void _onSelect(int value) {
+    final previous = _index;
+    setState(() => _index = value);
+    final app = context.read<AppController>();
+    if (previous == 0 && value != 0) {
+      unawaited(app.search.endSession());
+    }
+    if (value == _localIndex) {
+      unawaited(app.local.reload());
+    }
+    if (value == 1) {
+      // 历史只记录在线试听：切到历史页时刷新，刚试听过的曲目立即可见。
+      unawaited(app.library.reload());
+    }
+  }
+
   @override
   void dispose() {
     _app?.removeListener(_onAppChanged);
@@ -286,55 +148,15 @@ class _HomeShellState extends State<HomeShell> {
         );
       case AppStatus.ready:
       case AppStatus.disconnected:
-        final scheme = Theme.of(context).colorScheme;
+        final p = AppPalette.of(context);
         return Scaffold(
-          backgroundColor: scheme.surface,
+          backgroundColor: p.bg,
           body: Row(
             children: [
-              NavigationRail(
+              AppSidebar(
                 selectedIndex: _index,
-                onDestinationSelected: (value) {
-                  setState(() => _index = value);
-                  if (value == _localIndex) {
-                    unawaited(context.read<AppController>().local.reload());
-                  }
-                },
-                labelType: NavigationRailLabelType.all,
-                leading: const Padding(
-                  padding: EdgeInsets.only(top: 12, bottom: 10),
-                  child: _BrandMark(size: 44),
-                ),
-                destinations: const [
-                  NavigationRailDestination(
-                    icon: Icon(Icons.search_rounded),
-                    label: Text('搜索'),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.library_music_outlined),
-                    selectedIcon: Icon(Icons.library_music_rounded),
-                    label: Text('曲库'),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.folder_outlined),
-                    selectedIcon: Icon(Icons.folder_rounded),
-                    label: Text('本地'),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.video_library_outlined),
-                    selectedIcon: Icon(Icons.video_library_rounded),
-                    label: Text('视频'),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.settings_outlined),
-                    selectedIcon: Icon(Icons.settings_rounded),
-                    label: Text('设置'),
-                  ),
-                ],
-              ),
-              VerticalDivider(
-                width: 1,
-                thickness: 1,
-                color: scheme.outlineVariant.withValues(alpha: 0.6),
+                connected: app.status == AppStatus.ready,
+                onSelect: _onSelect,
               ),
               Expanded(
                 child: Column(
@@ -356,14 +178,213 @@ class _HomeShellState extends State<HomeShell> {
                         ],
                       ),
                     ),
+                    const PlayerBar(),
                   ],
                 ),
               ),
             ],
           ),
-          bottomNavigationBar: const PlayerBar(),
         );
     }
+  }
+}
+
+class _SidebarDestination {
+  const _SidebarDestination({
+    required this.label,
+    required this.icon,
+    required this.selectedIcon,
+  });
+
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
+}
+
+const List<_SidebarDestination> _sidebarDestinations = [
+  _SidebarDestination(label: '搜索', icon: Icons.search_rounded, selectedIcon: Icons.search_rounded),
+  _SidebarDestination(label: '历史', icon: Icons.history_rounded, selectedIcon: Icons.history_rounded),
+  _SidebarDestination(label: '本地', icon: Icons.folder_outlined, selectedIcon: Icons.folder_rounded),
+  _SidebarDestination(
+    label: '视频',
+    icon: Icons.video_library_outlined,
+    selectedIcon: Icons.video_library_rounded,
+  ),
+  _SidebarDestination(label: '设置', icon: Icons.settings_outlined, selectedIcon: Icons.settings_rounded),
+];
+
+/// 左侧导航栏：品牌、五个页面入口与本地服务状态。
+class AppSidebar extends StatelessWidget {
+  const AppSidebar({
+    super.key,
+    required this.selectedIndex,
+    required this.connected,
+    required this.onSelect,
+  });
+
+  final int selectedIndex;
+  final bool connected;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return Container(
+      width: 224,
+      decoration: BoxDecoration(
+        color: p.sidebarBg,
+        border: Border(right: BorderSide(color: p.line)),
+      ),
+      padding: const EdgeInsets.fromLTRB(14, 20, 14, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Row(
+              children: [
+                const _BrandMark(size: 34),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'music·fetch',
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.2,
+                          color: p.ink,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: p.pinkSoft3,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    'v1.6',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: p.pinkText,
+                      height: 1.3,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 22),
+          for (var i = 0; i < _sidebarDestinations.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: _SidebarButton(
+                destination: _sidebarDestinations[i],
+                selected: selectedIndex == i,
+                onTap: () => onSelect(i),
+              ),
+            ),
+          const Spacer(),
+          Container(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: p.line)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: connected ? const Color(0xFF22C55E) : p.danger,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                    Text(
+                      connected ? '本地服务已连接' : '本地服务已断开',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: p.ink2),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  '127.0.0.1 · sidecar · v1.6',
+                  style: TextStyle(fontFamily: 'Consolas', fontSize: 11, color: p.ink3),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 2),
+            child: Text('仅供个人学习研究使用', style: TextStyle(fontSize: 11, color: p.ink3)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SidebarButton extends StatelessWidget {
+  const _SidebarButton({
+    required this.destination,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final _SidebarDestination destination;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final color = selected ? p.blueText : p.ink2;
+    return Material(
+      color: selected ? p.blueSoft : Colors.transparent,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        hoverColor: selected ? p.blueSoft : p.panel,
+        onTap: onTap,
+        child: SizedBox(
+          height: 42,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                Icon(
+                  selected ? destination.selectedIcon : destination.icon,
+                  size: 18,
+                  color: selected ? p.blueText : p.ink3,
+                ),
+                const SizedBox(width: 11),
+                Text(
+                  destination.label,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    color: color,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -374,22 +395,15 @@ class _BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final p = AppPalette.of(context);
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: scheme.primary,
-        borderRadius: BorderRadius.circular(size * 0.3),
-        boxShadow: [
-          BoxShadow(
-            color: scheme.primary.withValues(alpha: 0.28),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: p.blue,
+        borderRadius: BorderRadius.circular(size * 0.29),
       ),
-      child: Icon(Icons.graphic_eq_rounded, color: scheme.onPrimary, size: size * 0.52),
+      child: Icon(Icons.graphic_eq_rounded, color: Colors.white, size: size * 0.52),
     );
   }
 }
@@ -424,10 +438,10 @@ class _DisconnectedBanner extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(
           children: [
-            Icon(Icons.warning_amber_rounded, color: scheme.onErrorContainer),
+            Icon(Icons.warning_amber_rounded, size: 18, color: scheme.onErrorContainer),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(message, style: TextStyle(color: scheme.onErrorContainer)),
+              child: Text(message, style: TextStyle(color: scheme.onErrorContainer, fontSize: 13)),
             ),
             TextButton(
               onPressed: onRestart,
@@ -454,7 +468,8 @@ class _FailedView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final p = AppPalette.of(context);
+    final theme = Theme.of(context);
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 640),
       child: Column(
@@ -464,15 +479,15 @@ class _FailedView extends StatelessWidget {
             width: 72,
             height: 72,
             decoration: BoxDecoration(
-              color: scheme.errorContainer,
+              color: p.dangerSoft,
               shape: BoxShape.circle,
             ),
-            child: Icon(Icons.error_outline_rounded, size: 36, color: scheme.onErrorContainer),
+            child: Icon(Icons.error_outline_rounded, size: 34, color: p.danger),
           ),
           const SizedBox(height: 16),
-          Text('本地服务启动失败', style: Theme.of(context).textTheme.titleLarge),
+          Text('本地服务启动失败', style: theme.textTheme.titleLarge),
           const SizedBox(height: 8),
-          Text(message, textAlign: TextAlign.center, style: TextStyle(color: scheme.onSurfaceVariant)),
+          Text(message, textAlign: TextAlign.center, style: TextStyle(color: p.ink3, fontSize: 13)),
           if (logTail.isNotEmpty) ...[
             const SizedBox(height: 16),
             Container(
@@ -480,13 +495,13 @@ class _FailedView extends StatelessWidget {
               constraints: const BoxConstraints(maxHeight: 220),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: scheme.surfaceContainerHighest,
+                color: p.panel,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: SingleChildScrollView(
                 child: SelectableText(
                   logTail.join('\n'),
-                  style: const TextStyle(fontFamily: 'Consolas', fontSize: 12),
+                  style: TextStyle(fontFamily: 'Consolas', fontSize: 12, color: p.ink2),
                 ),
               ),
             ),
@@ -494,7 +509,7 @@ class _FailedView extends StatelessWidget {
           const SizedBox(height: 16),
           FilledButton.icon(
             onPressed: onRetry,
-            icon: const Icon(Icons.refresh_rounded),
+            icon: const Icon(Icons.refresh_rounded, size: 18),
             label: const Text('重试'),
           ),
         ],

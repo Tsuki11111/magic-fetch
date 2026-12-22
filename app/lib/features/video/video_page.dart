@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/app_controller.dart';
 import '../../core/formatting.dart';
 import '../../core/models.dart';
+import '../../theme/app_theme.dart';
 import 'video_controller.dart';
 
 class VideoPage extends StatefulWidget {
@@ -193,7 +194,7 @@ class _VideoPageState extends State<VideoPage> {
   Widget build(BuildContext context) {
     final video = context.watch<VideoController>();
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final p = AppPalette.of(context);
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1040),
@@ -201,36 +202,36 @@ class _VideoPageState extends State<VideoPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     'B 站视频导出',
-                    style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+                    style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700, color: p.ink),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 6),
                   Text(
                     '粘贴视频链接、BV 号或合集链接，导出纯音频 m4a 或 mp4 视频（多 P/合集可批量导出 MP4，仅支持公开内容，供个人学习使用）',
-                    style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                    style: TextStyle(fontSize: 13, color: p.ink3, height: 1.5),
                   ),
                   const SizedBox(height: 16),
                   Row(
                     children: [
-                      Expanded(child: _buildUrlField(scheme)),
+                      Expanded(child: _buildUrlField()),
                       const SizedBox(width: 10),
                       FilledButton(
                         onPressed: video.resolving ? null : _resolve,
                         style: FilledButton.styleFrom(
                           minimumSize: const Size(88, 48),
                           padding: const EdgeInsets.symmetric(horizontal: 22),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          shape: const StadiumBorder(),
                         ),
                         child: video.resolving
                             ? const SizedBox(
                                 width: 18,
                                 height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                               )
                             : const Text('解析'),
                       ),
@@ -266,7 +267,7 @@ class _VideoPageState extends State<VideoPage> {
             if (video.info != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 4, 24, 4),
-                child: _buildInfoCard(video, video.info!, theme, scheme),
+                child: _buildInfoCard(video, video.info!, theme, p),
               ),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 16, 16, 6),
@@ -274,22 +275,26 @@ class _VideoPageState extends State<VideoPage> {
                 children: [
                   Text(
                     '导出记录',
-                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: p.ink),
                   ),
                   if (video.exports.isNotEmpty) ...[
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      height: 20,
+                      constraints: const BoxConstraints(minWidth: 20),
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: scheme.primaryContainer,
+                        color: p.pinkSoft3,
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
                         '${video.exports.length}',
                         style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: scheme.onPrimaryContainer,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          fontFamily: 'Consolas',
+                          color: p.pinkText,
                         ),
                       ),
                     ),
@@ -297,52 +302,38 @@ class _VideoPageState extends State<VideoPage> {
                   const Spacer(),
                   TextButton.icon(
                     onPressed: video.exports.isEmpty ? null : _confirmClearFinished,
-                    icon: const Icon(Icons.cleaning_services_outlined, size: 18),
+                    icon: const Icon(Icons.cleaning_services_outlined, size: 15),
                     label: const Text('清理记录'),
                   ),
                   IconButton(
                     tooltip: '刷新',
                     onPressed: video.refreshFromServer,
-                    icon: const Icon(Icons.refresh_rounded),
+                    icon: const Icon(Icons.refresh_rounded, size: 20),
+                    color: p.ink3,
                   ),
                 ],
               ),
             ),
-            ..._buildBatchBars(video, theme, scheme),
-            Expanded(child: _buildExports(video, theme, scheme)),
+            ..._buildBatchBars(video, p),
+            Expanded(child: _buildExports(video, p)),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildUrlField(ColorScheme scheme) {
+  Widget _buildUrlField() {
     return TextField(
       controller: _urlController,
       textInputAction: TextInputAction.go,
       onSubmitted: (_) => _resolve(),
       decoration: InputDecoration(
         hintText: '粘贴 B 站视频链接、BV 号、b23.tv 短链或合集链接',
-        prefixIcon: const Icon(Icons.link_rounded),
-        filled: true,
-        fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: scheme.outlineVariant),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: scheme.outlineVariant),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: scheme.primary, width: 1.6),
-        ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        prefixIcon: const Icon(Icons.link_rounded, size: 19),
         suffixIcon: _urlController.text.isEmpty
             ? null
             : IconButton(
-                icon: const Icon(Icons.clear_rounded),
+                icon: const Icon(Icons.clear_rounded, size: 18),
                 onPressed: () {
                   _urlController.clear();
                   setState(() {});
@@ -353,12 +344,12 @@ class _VideoPageState extends State<VideoPage> {
     );
   }
 
-  Widget _actionIcon(String action, IconData fallback) {
-    if (!_creating || _pendingAction != action) return Icon(fallback, size: 18);
-    return const SizedBox(
-      width: 16,
-      height: 16,
-      child: CircularProgressIndicator(strokeWidth: 2),
+  Widget _actionIcon(String action, IconData fallback, Color color) {
+    if (!_creating || _pendingAction != action) return Icon(fallback, size: 17, color: color);
+    return SizedBox(
+      width: 15,
+      height: 15,
+      child: CircularProgressIndicator(strokeWidth: 2, color: color),
     );
   }
 
@@ -366,7 +357,7 @@ class _VideoPageState extends State<VideoPage> {
     VideoController video,
     VideoInfoDto info,
     ThemeData theme,
-    ColorScheme scheme,
+    AppPalette p,
   ) {
     final toolsReady = video.tools?.ready ?? false;
     final canExport = toolsReady && !_creating;
@@ -378,17 +369,26 @@ class _VideoPageState extends State<VideoPage> {
     }
     final isPlaylist = info.isPlaylist;
     final summary = info.videoSummaryLabel;
-    final buttonStyle = FilledButton.styleFrom(
-      minimumSize: const Size(0, 42),
-      padding: const EdgeInsets.symmetric(horizontal: 18),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    final softStyle = FilledButton.styleFrom(
+      minimumSize: const Size(0, 40),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      shape: const StadiumBorder(),
+      backgroundColor: p.btnSoftBg,
+      foregroundColor: p.btnSoftInk,
+      disabledBackgroundColor: p.panel2,
+      disabledForegroundColor: p.ink3,
+      side: BorderSide(color: p.btnSoftBorder),
+    );
+    final primaryStyle = FilledButton.styleFrom(
+      minimumSize: const Size(0, 40),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      shape: const StadiumBorder(),
     );
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.7)),
+        color: p.panel,
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -403,11 +403,11 @@ class _VideoPageState extends State<VideoPage> {
                   info.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600, height: 1.3),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.4, color: p.ink),
                 ),
                 const SizedBox(height: 8),
                 Wrap(
-                  spacing: 8,
+                  spacing: 6,
                   runSpacing: 6,
                   children: [
                     if (info.uploader.isNotEmpty)
@@ -438,31 +438,32 @@ class _VideoPageState extends State<VideoPage> {
                 ),
                 const SizedBox(height: 14),
                 Wrap(
-                  spacing: 10,
+                  spacing: 8,
                   runSpacing: 8,
                   children: [
                     if (!isPlaylist)
                       FilledButton.tonalIcon(
                         onPressed: canExport ? () => _export(format: 'm4a') : null,
-                        style: buttonStyle,
-                        icon: _actionIcon('m4a', Icons.audio_file_rounded),
+                        style: softStyle,
+                        icon: _actionIcon('m4a', Icons.audio_file_rounded, p.blueText),
                         label: const Text('导出 m4a'),
                       )
                     else if (info.isParts)
                       FilledButton.tonalIcon(
                         onPressed: canExport ? () => _export(format: 'm4a') : null,
-                        style: buttonStyle,
-                        icon: _actionIcon('m4a', Icons.audio_file_rounded),
+                        style: softStyle,
+                        icon: _actionIcon('m4a', Icons.audio_file_rounded, p.blueText),
                         label: const Text('导出 m4a（P1）'),
                       ),
                     FilledButton.icon(
                       onPressed: canExport
                           ? (isPlaylist ? _exportBatch : () => _export(format: 'mp4'))
                           : null,
-                      style: buttonStyle,
+                      style: primaryStyle,
                       icon: _actionIcon(
                         isPlaylist ? 'batch' : 'mp4',
                         isPlaylist ? Icons.collections_bookmark_rounded : Icons.movie_rounded,
+                        Colors.white,
                       ),
                       label: Text(
                         isPlaylist ? '导出全部 MP4 (${info.entryCount})' : '导出 mp4',
@@ -474,12 +475,12 @@ class _VideoPageState extends State<VideoPage> {
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      Icon(Icons.info_outline_rounded, size: 15, color: scheme.onSurfaceVariant),
-                      const SizedBox(width: 4),
+                      Icon(Icons.info_outline_rounded, size: 14, color: p.ink3),
+                      const SizedBox(width: 5),
                       Flexible(
                         child: Text(
                           hint,
-                          style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                          style: TextStyle(fontSize: 12, color: p.ink3),
                         ),
                       ),
                     ],
@@ -493,7 +494,7 @@ class _VideoPageState extends State<VideoPage> {
     );
   }
 
-  List<Widget> _buildBatchBars(VideoController video, ThemeData theme, ColorScheme scheme) {
+  List<Widget> _buildBatchBars(VideoController video, AppPalette p) {
     final groups = <String, List<VideoExportDto>>{};
     for (final item in video.exports) {
       final batchId = item.batchId;
@@ -508,30 +509,32 @@ class _VideoPageState extends State<VideoPage> {
       bars.add(
         Container(
           margin: const EdgeInsets.fromLTRB(24, 4, 24, 6),
-          padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+          height: 40,
+          padding: const EdgeInsets.fromLTRB(14, 0, 8, 0),
           decoration: BoxDecoration(
-            color: scheme.primaryContainer.withValues(alpha: 0.45),
-            borderRadius: BorderRadius.circular(12),
+            color: p.blueSoft2,
+            borderRadius: BorderRadius.circular(10),
           ),
           child: Row(
             children: [
-              Icon(Icons.queue_music_rounded, size: 18, color: scheme.onPrimaryContainer),
+              Icon(Icons.queue_music_rounded, size: 16, color: p.blueText),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   '批量导出 · 进行中 $activeCount / 共 ${items.length} 项',
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w500,
-                    color: scheme.onPrimaryContainer,
+                    color: p.blueText,
                   ),
                 ),
               ),
               TextButton(
                 onPressed: () => _cancelBatch(entry.key),
                 style: TextButton.styleFrom(
-                  foregroundColor: scheme.onPrimaryContainer,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  foregroundColor: p.blueText,
+                  minimumSize: const Size(0, 30),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
                 ),
                 child: const Text('取消整批'),
               ),
@@ -543,7 +546,7 @@ class _VideoPageState extends State<VideoPage> {
     return bars;
   }
 
-  Widget _buildExports(VideoController video, ThemeData theme, ColorScheme scheme) {
+  Widget _buildExports(VideoController video, AppPalette p) {
     if (video.exports.isEmpty) {
       return LayoutBuilder(
         builder: (context, constraints) => SingleChildScrollView(
@@ -556,25 +559,25 @@ class _VideoPageState extends State<VideoPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
-                      width: 78,
-                      height: 78,
+                      width: 72,
+                      height: 72,
                       decoration: BoxDecoration(
-                        color: scheme.primaryContainer.withValues(alpha: 0.55),
+                        color: p.blueSoft,
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(Icons.video_library_outlined, size: 34, color: scheme.onPrimaryContainer),
+                      child: Icon(Icons.video_library_outlined, size: 32, color: p.blueText),
                     ),
                     const SizedBox(height: 14),
                     Text(
                       '还没有导出记录，粘贴一个 B 站视频链接或合集链接开始导出吧',
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: p.ink),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       '支持 bilibili.com 视频/合集链接、BV 号、av 号与 b23.tv 短链，可用 ?p=N 指定分 P',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+                      style: TextStyle(fontSize: 13, color: p.ink3),
                     ),
                   ],
                 ),
@@ -584,15 +587,28 @@ class _VideoPageState extends State<VideoPage> {
         ),
       );
     }
-    return ListView.separated(
+    final rows = video.exports.map((item) => _buildRow(video, item, p)).toList();
+    return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 6, 24, 24),
-      itemCount: video.exports.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 10),
-      itemBuilder: (context, index) => _buildRow(video, video.exports[index], scheme),
+      child: Container(
+        decoration: BoxDecoration(
+          color: p.panel,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) Divider(height: 1, indent: 16, endIndent: 16, color: p.line),
+              rows[i],
+            ],
+          ],
+        ),
+      ),
     );
   }
 
-  Widget _buildRow(VideoController video, VideoExportDto item, ColorScheme scheme) {
+  Widget _buildRow(VideoController video, VideoExportDto item, AppPalette p) {
     final title = item.title.isNotEmpty
         ? item.title
         : (item.bvid != null && item.bvid!.isNotEmpty
@@ -609,22 +625,20 @@ class _VideoPageState extends State<VideoPage> {
         '${item.audioBitrateKbps} kbps',
       if (item.inBatch && item.batchIndex != null) '批次 ${item.batchIndex}',
     ];
-    final status = _statusInfo(item, scheme);
+    final status = _statusInfo(item, p);
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.7)),
-      ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(color: status.background, borderRadius: BorderRadius.circular(12)),
-            child: Icon(status.icon, size: 22, color: status.color),
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: status.background,
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Icon(status.icon, size: 18, color: status.color),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -635,48 +649,54 @@ class _VideoPageState extends State<VideoPage> {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: scheme.onSurface),
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: p.ink),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 3),
                 Text(
                   metaParts.join(' · '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                  style: TextStyle(fontSize: 12, color: p.ink3),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 5),
                 Text(
                   status.text,
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: status.color),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: status.color),
                 ),
                 if (item.status == 'downloading')
                   Padding(
                     padding: const EdgeInsets.only(top: 8, right: 32),
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: BorderRadius.circular(99),
                       child: LinearProgressIndicator(
                         value: item.progress,
-                        minHeight: 5,
-                        backgroundColor: scheme.surfaceContainerHighest,
+                        minHeight: 6,
+                        backgroundColor: p.track,
+                        color: p.blue,
                       ),
                     ),
                   ),
                 if (item.isDone && item.hasFile)
                   Container(
                     margin: const EdgeInsets.only(top: 8, right: 12),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHighest.withValues(alpha: 0.7),
+                      color: p.panel2,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.folder_open_rounded, size: 14, color: scheme.onSurfaceVariant),
+                        Icon(Icons.folder_open_rounded, size: 13, color: p.ink3),
                         const SizedBox(width: 6),
                         Expanded(
                           child: SelectableText(
                             item.filePath!,
-                            style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                            style: TextStyle(
+                              fontFamily: 'Consolas',
+                              fontFamilyFallback: const ['Microsoft YaHei UI', 'Microsoft YaHei'],
+                              fontSize: 11.5,
+                              color: p.ink3,
+                            ),
                           ),
                         ),
                       ],
@@ -693,30 +713,35 @@ class _VideoPageState extends State<VideoPage> {
                 IconButton(
                   tooltip: '取消导出',
                   onPressed: () => video.cancel(item.id),
-                  icon: const Icon(Icons.close_rounded),
+                  color: p.ink3,
+                  icon: const Icon(Icons.close_rounded, size: 18),
                 ),
               if (item.status == 'failed' || item.status == 'cancelled')
-                IconButton.filledTonal(
+                IconButton(
                   tooltip: '重试',
                   onPressed: () => video.retry(item.id),
-                  icon: const Icon(Icons.refresh_rounded),
+                  color: p.blueText,
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
                 ),
               if (item.isDone && item.hasFile)
                 IconButton(
                   tooltip: '在本地目录打开',
                   onPressed: () => _openInFolder(item),
-                  icon: const Icon(Icons.folder_open_rounded, size: 20),
+                  color: p.ink3,
+                  icon: const Icon(Icons.folder_open_rounded, size: 18),
                 ),
               if (item.isDone && item.hasFile)
                 IconButton(
                   tooltip: '删除本地文件',
                   onPressed: () => _confirmDelete(item),
-                  icon: const Icon(Icons.delete_outline_rounded),
+                  color: p.ink3,
+                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
                 ),
               IconButton(
                 tooltip: '删除导出记录',
                 onPressed: () => _confirmDeleteRecord(item),
-                icon: const Icon(Icons.delete_forever_outlined),
+                color: p.ink3,
+                icon: const Icon(Icons.delete_forever_outlined, size: 18),
               ),
             ],
           ),
@@ -727,78 +752,74 @@ class _VideoPageState extends State<VideoPage> {
 
   ({String text, Color color, IconData icon, Color background}) _statusInfo(
     VideoExportDto item,
-    ColorScheme scheme,
+    AppPalette p,
   ) {
-    final primaryTint = scheme.primaryContainer.withValues(alpha: 0.6);
     switch (item.status) {
       case 'pending':
         return (
           text: '排队中',
-          color: scheme.primary,
+          color: p.blueText,
           icon: Icons.hourglass_empty_rounded,
-          background: primaryTint,
+          background: p.blueSoft,
         );
       case 'resolving':
         return (
           text: '解析中',
-          color: scheme.primary,
+          color: p.blueText,
           icon: Icons.search_rounded,
-          background: primaryTint,
+          background: p.blueSoft,
         );
       case 'downloading':
         final progress = item.progress;
         return (
           text: progress != null ? '下载中 ${(progress * 100).round()}%' : '下载中',
-          color: scheme.primary,
+          color: p.blueText,
           icon: Icons.download_rounded,
-          background: primaryTint,
+          background: p.blueSoft,
         );
       case 'transcoding':
         return (
           text: item.isMp4 ? '合并中…' : '封装中',
-          color: scheme.primary,
+          color: p.blueText,
           icon: Icons.graphic_eq_rounded,
-          background: primaryTint,
+          background: p.blueSoft,
         );
       case 'done':
         if (item.hasFile) {
           final size = item.fileSize != null && item.fileSize! > 0 ? '（${formatBytes(item.fileSize!)}）' : '';
-          final successColor = scheme.brightness == Brightness.dark
-              ? const Color(0xFF7ED89A)
-              : const Color(0xFF2E7D32);
           return (
             text: '已导出$size',
-            color: successColor,
+            color: p.jade,
             icon: Icons.check_rounded,
-            background: successColor.withValues(alpha: 0.14),
+            background: p.jadeSoft,
           );
         }
         return (
           text: '文件已删除，可重新导出',
-          color: scheme.onSurfaceVariant,
+          color: p.ink3,
           icon: Icons.folder_off_outlined,
-          background: scheme.surfaceContainerHighest,
+          background: p.panel2,
         );
       case 'failed':
         return (
           text: '导出失败：${item.error ?? '未知原因'}',
-          color: scheme.error,
+          color: p.danger,
           icon: Icons.error_outline_rounded,
-          background: scheme.errorContainer.withValues(alpha: 0.65),
+          background: p.dangerSoft,
         );
       case 'cancelled':
         return (
           text: '已取消',
-          color: scheme.onSurfaceVariant,
+          color: p.ink3,
           icon: Icons.cancel_outlined,
-          background: scheme.surfaceContainerHighest,
+          background: p.panel2,
         );
       default:
         return (
           text: item.status,
-          color: scheme.onSurfaceVariant,
+          color: p.ink3,
           icon: Icons.info_outline_rounded,
-          background: scheme.surfaceContainerHighest,
+          background: p.panel2,
         );
     }
   }
@@ -812,19 +833,19 @@ class _MetaChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final p = AppPalette.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.8),
-        borderRadius: BorderRadius.circular(999),
+        color: p.panel2,
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: scheme.onSurfaceVariant),
-          const SizedBox(width: 4),
-          Text(label, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+          Icon(icon, size: 13, color: p.ink3),
+          const SizedBox(width: 5),
+          Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: p.ink2)),
         ],
       ),
     );
@@ -838,28 +859,74 @@ class _Cover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final placeholder = Container(
-      width: 160,
-      height: 90,
-      color: scheme.primaryContainer.withValues(alpha: 0.5),
-      alignment: Alignment.center,
-      child: Icon(
-        Icons.music_video_outlined,
-        size: 32,
-        color: scheme.onPrimaryContainer.withValues(alpha: 0.75),
+    final p = AppPalette.of(context);
+    final placeholder = SizedBox(
+      width: 168,
+      height: 96,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [p.skyTop, p.skyBottom],
+          ),
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              right: 18,
+              top: 12,
+              child: Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(color: p.sun, shape: BoxShape.circle),
+              ),
+            ),
+            Positioned(
+              left: 14,
+              top: 18,
+              child: Container(
+                width: 32,
+                height: 12,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.92),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 62,
+              top: 38,
+              child: Container(
+                width: 20,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.88),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+            ),
+            Center(
+              child: Icon(
+                Icons.music_video_outlined,
+                size: 26,
+                color: p.vChar.withValues(alpha: 0.45),
+              ),
+            ),
+          ],
+        ),
       ),
     );
     final source = url;
     if (source == null || source.isEmpty) {
-      return ClipRRect(borderRadius: BorderRadius.circular(12), child: placeholder);
+      return ClipRRect(borderRadius: BorderRadius.circular(10), child: placeholder);
     }
     return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(10),
       child: Image.network(
         source,
-        width: 160,
-        height: 90,
+        width: 168,
+        height: 96,
         fit: BoxFit.cover,
         gaplessPlayback: true,
         errorBuilder: (_, _, _) => placeholder,
@@ -880,19 +947,19 @@ class _Banner extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Container(
       margin: const EdgeInsets.fromLTRB(24, 4, 24, 4),
-      padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
       decoration: BoxDecoration(
         color: scheme.errorContainer,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
         children: [
-          Icon(Icons.error_outline_rounded, size: 20, color: scheme.onErrorContainer),
+          Icon(Icons.error_outline_rounded, size: 18, color: scheme.onErrorContainer),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
-              style: TextStyle(color: scheme.onErrorContainer, height: 1.35),
+              style: TextStyle(color: scheme.onErrorContainer, fontSize: 13, height: 1.35),
             ),
           ),
           TextButton(

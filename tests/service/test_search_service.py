@@ -25,7 +25,9 @@ async def test_per_source_timeout_is_isolated(tmp_path: Path) -> None:
     result = await service.search("x")
     await registry.aclose()
 
-    assert [record.title for record in result.records] == ["ok"]
+    assert [item.track.title for item in result.items] == ["ok"]
+    assert result.items[0].record is None and result.items[0].id < 0
+    assert repo.list_tracks()[1] == 0
     assert len(result.failures) == 1
     assert result.failures[0].source == "slow"
     assert "超时" in result.failures[0].message
@@ -38,7 +40,7 @@ async def test_unexpected_exception_becomes_generic_failure(tmp_path: Path) -> N
     registry.register(broken)
     service = SearchService(make_repo(tmp_path), registry)
     result = await service.search("x")
-    assert result.records == []
+    assert result.items == []
     assert result.failures[0].source == "broken"
     assert result.failures[0].message == "搜索失败，请稍后重试"
 
@@ -55,7 +57,7 @@ async def test_source_error_message_and_disabled_source(tmp_path: Path) -> None:
 
     result = await service.search("x")
     assert result.failures == []
-    assert len(result.records) == 1
+    assert len(result.items) == 1
     assert failing.search_calls == []
 
     repo.set_source_enabled("bad", True)
@@ -67,4 +69,4 @@ async def test_source_error_message_and_disabled_source(tmp_path: Path) -> None:
 async def test_empty_sources_returns_empty_result(tmp_path: Path) -> None:
     service = SearchService(make_repo(tmp_path), SourceRegistry())
     result = await service.search("x")
-    assert result.records == [] and result.failures == []
+    assert result.items == [] and result.failures == []

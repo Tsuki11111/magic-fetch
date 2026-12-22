@@ -8,6 +8,7 @@ import 'package:music_fetch_app/core/api_client.dart';
 import 'package:music_fetch_app/core/app_controller.dart';
 import 'package:music_fetch_app/core/folder_opener.dart';
 import 'package:music_fetch_app/core/local_music_scanner.dart';
+import 'package:music_fetch_app/theme/app_theme.dart';
 import 'package:provider/provider.dart';
 
 import 'fakes.dart';
@@ -219,6 +220,10 @@ Widget wrapWithProviders(AppController app, Widget child) {
       ChangeNotifierProvider.value(value: app.player),
       ChangeNotifierProvider.value(value: app.video),
     ],
-    child: MaterialApp(home: Scaffold(body: child)),
+    child: MaterialApp(
+      theme: buildAppTheme(Brightness.light),
+      darkTheme: buildAppTheme(Brightness.dark),
+      home: Scaffold(body: child),
+    ),
   );
 }

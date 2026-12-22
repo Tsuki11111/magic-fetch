@@ -332,4 +332,35 @@ void main() {
     );
     client.close();
   });
+
+  test('清空搜索会话与清空历史接口的路径、方法与解析', () async {
+    final requests = <http.Request>[];
+    final client = ApiClient(
+      baseUrl: testBaseUrl,
+      token: 'tok',
+      httpClient: MockClient((request) async {
+        requests.add(request);
+        if (request.url.path == '/api/search/session') {
+          return jsonResponse({'removed': 2});
+        }
+        if (request.url.path == '/api/library/history') {
+          return jsonResponse({'cleared': 3, 'removed_tracks': 2});
+        }
+        return jsonResponse({'error': {'code': 'NOT_FOUND', 'message': '接口不存在'}}, statusCode: 404);
+      }),
+    );
+    final removed = await client.clearSearchSession();
+    expect(removed, 2);
+    expect(requests[0].method, 'DELETE');
+    expect(requests[0].url.path, '/api/search/session');
+    expect(requests[0].headers[ApiClient.tokenHeader], 'tok');
+
+    final history = await client.clearHistory();
+    expect(history.cleared, 3);
+    expect(history.removedTracks, 2);
+    expect(requests[1].method, 'DELETE');
+    expect(requests[1].url.path, '/api/library/history');
+    client.close();
+  });
+
 }
