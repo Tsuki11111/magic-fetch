@@ -57,7 +57,7 @@ def _pad(text: str, width: int) -> str:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="music-fetch", description="音乐搜索聚合与下载工具（Python 端）")
+    parser = argparse.ArgumentParser(prog="magic-fetch", description="音乐搜索聚合与下载工具（Python 端）")
     parser.add_argument("--data-dir", help="数据目录（默认 %%LOCALAPPDATA%%\\music-fetch）")
     subcommands = parser.add_subparsers(dest="command", required=True)
 

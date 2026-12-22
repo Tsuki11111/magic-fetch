@@ -1,4 +1,4 @@
-# music-fetch
+# magic-fetch
 
 个人用的音乐搜索聚合、在线试听、选择性下载、本地曲库播放与 B 站视频导出工具（Python 3.12 + SQLite + Flutter Windows）。
 
@@ -6,11 +6,11 @@
 
 ## 下载安装（Windows 一键绿色包）
 
-本仓库的 [Releases](https://github.com/Tsuki11111/music-fetch/releases/latest) 页面提供可直接运行的绿色包 `music-fetch-windows-x64.zip`（约 35.3 MB）：
+本仓库的 [Releases](https://github.com/Tsuki11111/music-fetch/releases/latest) 页面提供可直接运行的绿色包 `magic-fetch-windows-x64.zip`（约 35.3 MB）：
 
 1. 下载并解压到任意目录（建议使用不含中文或空格的英文路径）。
-2. 双击 `music_fetch_app.exe` 即可运行，无需安装 Python 或其他依赖。
-3. 应用会自动启动随包的本地服务（仅监听 `127.0.0.1`），数据保存在 `%LOCALAPPDATA%\music-fetch`。
+2. 双击 `magic-fetch.exe` 即可运行，无需安装 Python 或其他依赖。
+3. 应用会自动启动随包的本地服务（仅监听 `127.0.0.1`），数据保存在 `%LOCALAPPDATA%\magic-fetch`（首次启动会自动迁移旧版 `%LOCALAPPDATA%\music-fetch` 中的历史与设置）。
 
 系统要求：Windows 10 / 11 x64；B 站音频/视频导出需要系统已安装 `ffmpeg` 与 `ffprobe` 并加入 `PATH`（绿色包不内置 ffmpeg）。
 
@@ -42,7 +42,7 @@
 ## 目录结构
 
 ```
-music-fetch/
+magic-fetch/
   music_fetch/            Python 端
     domain/               领域模型与 MusicSource 抽象、错误体系
     sources/              7 个音源适配器 + HttpSource 基类 + 注册表
@@ -80,7 +80,7 @@ python -m venv .venv
 
 B 站导出需要系统安装 `ffmpeg` 与 `ffprobe` 并在 `PATH` 中（或用环境变量 `MUSIC_FETCH_FFMPEG` / `MUSIC_FETCH_FFPROBE` 指定可执行文件路径）；未检测到 ffmpeg 时「视频」页会给出提示并禁用导出。ffmpeg 不随绿色包分发。
 
-本地服务默认只监听 `127.0.0.1`，除 `/api/health` 外都需要 `X-Music-Fetch-Token`（流接口也接受 `?token=`）。数据目录默认 `%LOCALAPPDATA%\music-fetch`，可用 `--data-dir` 或环境变量 `MUSIC_FETCH_DATA_DIR` 覆盖。
+本地服务默认只监听 `127.0.0.1`，除 `/api/health` 外都需要 `X-Music-Fetch-Token`（流接口也接受 `?token=`）。数据目录默认 `%LOCALAPPDATA%\magic-fetch`（首次启动会把旧 `%LOCALAPPDATA%\music-fetch` 迁移过来），可用 `--data-dir` 或环境变量 `MUSIC_FETCH_DATA_DIR` 覆盖。
 
 ### Flutter 端
 
@@ -112,9 +112,9 @@ flutter run -d windows
 powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1
 ```
 
-脚本依次执行：PyInstaller 构建 `dist\music-fetch-server\` → `flutter build windows --release` → 把 sidecar 复制到 `app\build\windows\x64\runner\Release\sidecar\` → 压缩为 `dist\music-fetch-windows-x64.zip`。
+脚本依次执行：PyInstaller 构建 `dist\magic-fetch-server\` → `flutter build windows --release` → 把 sidecar 复制到 `app\build\windows\x64\runner\Release\sidecar\` → 压缩为 `dist\magic-fetch-windows-x64.zip`。
 
-用户侧：解压后双击 `music_fetch_app.exe`，应用会自动探测空闲端口、拉起 `sidecar\music-fetch-server.exe` 并做健康检查；退出时结束子进程。数据写入 `%LOCALAPPDATA%\music-fetch`（`music.db`、`downloads\`、`logs\sidecar.log`），应用目录可只读。
+用户侧：解压后双击 `magic-fetch.exe`，应用会自动探测空闲端口、拉起 `sidecar\magic-fetch-server.exe` 并做健康检查；退出时结束子进程。数据写入 `%LOCALAPPDATA%\magic-fetch`（`music.db`、`downloads\`、`logs\sidecar.log`），应用目录可只读。
 
 ## 数据与隐私
 

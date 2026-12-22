@@ -35,7 +35,7 @@ class MusicFetchApp extends StatelessWidget {
         ChangeNotifierProvider<VideoController>.value(value: app.video),
       ],
       child: MaterialApp(
-        title: 'music-fetch',
+        title: 'magic-fetch',
         debugShowCheckedModeBanner: false,
         theme: buildAppTheme(Brightness.light),
         darkTheme: buildAppTheme(Brightness.dark),
@@ -251,7 +251,7 @@ class AppSidebar extends StatelessWidget {
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
-                        'music·fetch',
+                        'magic·fetch',
                         maxLines: 1,
                         style: TextStyle(
                           fontSize: 16.5,

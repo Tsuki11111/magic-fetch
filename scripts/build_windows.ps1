@@ -27,7 +27,7 @@ $TempBuildRoot = $null
 # MSBuild 的自定义生成步骤无法正确处理含中文的绝对路径：
 # 路径含非 ASCII 字符时，把 app 源码复制到纯 ASCII 临时目录构建，再把产物拷回
 if ($Root -match '[^\x00-\x7F]') {
-    $TempBuildRoot = Join-Path $env:TEMP "music-fetch-build"
+    $TempBuildRoot = Join-Path $env:TEMP "magic-fetch-build"
     if (Test-Path $TempBuildRoot) { Remove-Item -Recurse -Force $TempBuildRoot }
     New-Item -ItemType Directory -Path $TempBuildRoot | Out-Null
     $BuildAppDir = Join-Path $TempBuildRoot "app"
@@ -63,10 +63,10 @@ if (-not (Test-Path $ReleaseDir)) { throw "未找到 Flutter 产物目录：$Rel
 $SidecarTarget = Join-Path $ReleaseDir "sidecar"
 Write-Host "[3/4] 拷贝 sidecar 到 $SidecarTarget"
 if (Test-Path $SidecarTarget) { Remove-Item -Recurse -Force $SidecarTarget }
-Copy-Item -Recurse (Join-Path $Root "dist\music-fetch-server") $SidecarTarget
+Copy-Item -Recurse (Join-Path $Root "dist\magic-fetch-server") $SidecarTarget
 
 Write-Host "[4/4] 打包 zip"
-$Zip = Join-Path $Root "dist\music-fetch-windows-x64.zip"
+$Zip = Join-Path $Root "dist\magic-fetch-windows-x64.zip"
 if (Test-Path $Zip) { Remove-Item -Force $Zip }
 Compress-Archive -Path (Join-Path $ReleaseDir "*") -DestinationPath $Zip
 $SizeMb = [math]::Round((Get-Item $Zip).Length / 1MB, 1)

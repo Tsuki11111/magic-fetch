@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller 打包配置：onedir + windowed 生成 music-fetch-server。"""
+"""PyInstaller 打包配置：onedir + windowed 生成 magic-fetch-server。"""
 
 import os
 
@@ -41,7 +41,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name="music-fetch-server",
+    name="magic-fetch-server",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -61,5 +61,5 @@ coll = COLLECT(
     strip=False,
     upx=False,
     upx_exclude=[],
-    name="music-fetch-server",
+    name="magic-fetch-server",
 )

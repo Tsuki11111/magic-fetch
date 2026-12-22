@@ -3,7 +3,7 @@
 ## 项目是什么
 
 个人用的音乐搜索聚合、选择性下载与本地曲库播放工具：Python 3.12 负责多源搜索、SQLite 入库与下载，Flutter 负责轻量本地曲库与播放；v1.1 新增 B 站视频音频导出（解析公开视频 → 下载 AAC 音轨 → 系统 ffmpeg 无损封装为纯音频 `.m4a`），v1.5 新增 B 站视频 MP4 导出与多 P/合集批量（DASH 视频流 + AAC 音轨 → ffmpeg `-c copy` 合并 `.mp4`，单次 ≤50 项），v1.6 起「历史」仅保留在线试听过的曲目并支持清空历史、搜索抓取结果不落库（仅试听成功或下载入队时持久化）、搜索页默认单曲「下载」+ 可选多选模式、设置页数据目录可打开本地目录。
-当前阶段：M1–M7 + v1.1 + v1.3 本地目录打开/删除修复 + v1.4「本地」页 + 播放卡顿修复 + 单实例限制 + 白名单修复 + 视频页文件定位 + 风控提示 + v1.5 MP4 导出/批量 + 视频导出记录删除/清理 + 简约蓝白粉 UI + v1.6 播放历史/搜索会话已完成（Python 端 7 个内置音源 + FastAPI 服务/流代理/下载/视频导出/CLI，239 项 pytest；Flutter Windows 应用含 SidecarManager/搜索/历史/本地/视频/下载/播放器/设置，96 项 flutter test，`flutter analyze` 0 问题；`scripts/build_windows.ps1` 一键打包产出 `dist/music-fetch-windows-x64.zip` 约 35.3MB，解压即可运行）。
+当前阶段：M1–M7 + v1.1 + v1.3 本地目录打开/删除修复 + v1.4「本地」页 + 播放卡顿修复 + 单实例限制 + 白名单修复 + 视频页文件定位 + 风控提示 + v1.5 MP4 导出/批量 + 视频导出记录删除/清理 + 简约蓝白粉 UI + v1.6 播放历史/搜索会话 + magic-fetch 更名与头像图标已完成（Python 端 7 个内置音源 + FastAPI 服务/流代理/下载/视频导出/CLI，239 项 pytest；Flutter Windows 应用含 SidecarManager/搜索/历史/本地/视频/下载/播放器/设置，98 项 flutter test，`flutter analyze` 0 问题；`scripts/build_windows.ps1` 一键打包产出 `dist/magic-fetch-windows-x64.zip` 约 35.3MB，解压即可运行）。
 形态：Windows 桌面优先，Flutter Windows 应用 + 随包 Python FastAPI sidecar，打包为可执行程序。
 硬约束：仅限个人学习研究；公开源只对标记可下载的条目开放下载，主流平台适配器只做公开可访问内容，不做 VIP/付费/DRM/验证码绕过。酷狗匿名取流需登录，当前仅元数据适配器。B 站功能只处理匿名公开内容（单视频、多 P 投稿或公开合集，批量仅 MP4 且单次 ≤50 项，不做 UP 主空间/系列/收藏夹/全站抓取），不传 Cookie/账号参数，VIP/付费/充电/登录可见/风控校验内容直接失败并给中文原因，不绕过；音视频下载地址都过域名白名单。
 
@@ -25,15 +25,15 @@
 
 - 装依赖：`./.venv/Scripts/python.exe -m pip install -r requirements-dev.txt`（含 pytest、pytest-asyncio、pyinstaller；运行时依赖含 `yt-dlp==2026.12.12`）
 - 全部 Python 测试：`./.venv/Scripts/python.exe -m pytest -q`（239 项；适配器/解析/下载测试用 mock，不访问真实站点；ffmpeg 集成测试在本机有 ffmpeg 时运行）
-- 本地服务：`./.venv/Scripts/python.exe -m music_fetch serve --port 8765 --token <token>`（`--data-dir` 可写在 `serve` 前或后；默认数据目录 `%LOCALAPPDATA%\music-fetch`，可用环境变量 `MUSIC_FETCH_DATA_DIR` 覆盖；token 也可用 `MUSIC_FETCH_TOKEN`）
+- 本地服务：`./.venv/Scripts/python.exe -m music_fetch serve --port 8765 --token <token>`（`--data-dir` 可写在 `serve` 前或后；默认数据目录 `%LOCALAPPDATA%\magic-fetch`，可用环境变量 `MUSIC_FETCH_DATA_DIR` 覆盖；token 也可用 `MUSIC_FETCH_TOKEN`）
 - CLI 搜索：`./.venv/Scripts/python.exe -m music_fetch search "关键词" --limit 5 --sources netease,qqmusic`（结果不落库；可加 `--download 1,3` 按结果序号在同一进程内下载）
 - CLI 下载：`./.venv/Scripts/python.exe -m music_fetch download <track_id>`（仅已落库曲目）
 - CLI 视频导出：`./.venv/Scripts/python.exe -m music_fetch video "https://www.bilibili.com/video/BV1h7C1z6E3c"`（默认 `--format m4a`；`--format mp4` 导出视频，多 P 无 `?p=` 或合集链接自动批量导出全部 MP4；也接受 BV 号、av 号、b23.tv 短链、`?p=N`；需要系统 `ffmpeg`/`ffprobe`）
-- 构建 sidecar：`./.venv/Scripts/python.exe -m PyInstaller --noconfirm --clean packaging/server.spec` → `dist/music-fetch-server/`（约 38MB；必须打包 `music_fetch/library/migrations/*.sql`，并 `collect_submodules("yt_dlp")`，见 spec）
+- 构建 sidecar：`./.venv/Scripts/python.exe -m PyInstaller --noconfirm --clean packaging/server.spec` → `dist/magic-fetch-server/`（约 38MB；必须打包 `music_fetch/library/migrations/*.sql`，并 `collect_submodules("yt_dlp")`，见 spec）
 - Flutter 静态检查：`cd app && /d/flutter-sdk/flutter/bin/flutter analyze`（需设置镜像环境变量，见环境坑）
-- Flutter 测试：`cd app && /d/flutter-sdk/flutter/bin/flutter test`（96 项）
+- Flutter 测试：`cd app && /d/flutter-sdk/flutter/bin/flutter test`（98 项）
 - Flutter 构建：`cd app && /d/flutter-sdk/flutter/bin/flutter build windows --release`
-- 一键打包绿色包：`powershell -ExecutionPolicy Bypass -File scripts/build_windows.ps1` → `dist/music-fetch-windows-x64.zip`
+- 一键打包绿色包：`powershell -ExecutionPolicy Bypass -File scripts/build_windows.ps1` → `dist/magic-fetch-windows-x64.zip`
 - 静态检查 / Lint（Python）：尚未配置（P1）
 
 ## 架构（只写从代码里读不出来的）
@@ -44,6 +44,7 @@
 - 业务层只依赖 `MusicSource` 抽象，不直接依赖具体站点 HTTP；站点差异封装在适配器内。
 - 视频导出：`VideoExportManager` 只依赖 `VideoUrlNormalizer`、`VideoResolver`、`MediaToolchain`、`MediaStreamDownloader` 抽象，按任务 `format` 分派到 `AudioExportPipeline`/`VideoExportPipeline`；yt-dlp 只在 `YtDlpVideoResolver` 内、ffmpeg 只在 `SystemMediaToolchain` 内调用。任务状态 `pending → resolving → downloading → transcoding → done`（失败 `failed`、取消 `cancelled`），重启时把中断中的任务置 `failed`。批量任务仅 MP4：多 P/合集解析为 `ResolvedPlaylist`，`create_batch` 复用已有记录、新任务同一 `batch_id` 且 `batch_index` 从 1 起；`POST /api/video/exports/batch/{batch_id}/cancel` 取消批次内未完成任务；`DELETE /api/video/exports/{id}?delete_file=0|1` 删除导出记录（活跃任务先取消并清理临时文件，可选同时删除本地文件），`POST /api/video/exports/cleanup` 清理失败/已取消/已完成但本地文件不存在的记录（不删除本地文件，返回 `{"removed": n}`）。
 - 各平台免费判定口径与接口细节见设计文档 §4.1；拿不准一律置 `playable/downloadable=False` 并写中文 `unavailable_reason`。
+- 对外品牌为 **magic-fetch**（内部 Python 包 `music_fetch`、环境变量 `MUSIC_FETCH_*`、GitHub 仓库名 `music-fetch` 保持不变）：侧栏 `magic·fetch`、`BINARY_NAME=magic-fetch`（exe `magic-fetch.exe`）、sidecar `magic-fetch-server.exe`、绿色包 `magic-fetch-windows-x64.zip`；默认数据目录 `%LOCALAPPDATA%\magic-fetch`，`sidecar_manager.dart` 在 `SidecarManager.start()` 时（仅默认目录，即未传构造参数且未设置 `MUSIC_FETCH_DATA_DIR`）把旧 `%LOCALAPPDATA%\music-fetch` 迁移过来（构造对象本身不产生副作用，测试安全）；exe 图标 `app/windows/runner/resources/app_icon.ico`（16–256 多尺寸、圆角、已裁掉源图水印）。
 
 ## 与默认习惯不同的约定
 
@@ -95,8 +96,8 @@
 - Python 3.12 可用；**Flutter SDK 已装在 `D:\flutter-sdk\flutter`（不在 PATH，命令用 `/d/flutter-sdk/flutter/bin/flutter`）**；Flutter 3.50 模板改用 `material_ui` 包（`package:material_ui/material_ui.dart`，旧的 `package:flutter/material.dart` 已弃用）；Material 自带 `SearchController`，导入本项目 `SearchController` 时需 `hide SearchController`。
 - 国内镜像：Flutter 命令前设置 `PUB_HOSTED_URL=https://pub.flutter-io.cn`、`FLUTTER_STORAGE_BASE_URL=https://storage.flutter-io.cn`（不设时 pub get 会卡很久）。
 - Visual Studio Build Tools 2022（C++ 桌面工作负载）已于 2026-12-20 通过 winget 安装，`flutter doctor` 显示 Windows 桌面构建可用（maven.google.com / github.com 网络检测仍会报超时，不影响 Windows 构建）。
-- 开发模式运行 Flutter 应用可用 `MUSIC_FETCH_SIDECAR_CMD`（如 `"<venv>/python.exe" -m music_fetch serve`，支持双引号包路径）+ `MUSIC_FETCH_SIDECAR_CWD`（music-fetch 根目录）；发布版自动使用 `<exe目录>\sidecar\music-fetch-server.exe`。
-- **Flutter Windows 构建不能直接在工作区中文路径下进行**：MSBuild 自定义生成读取 `app.dill` 时会把中文路径转乱码（`Unable to read file`）；CMake 还会把目录联接（junction）解析回真实中文路径，所以联接无效。`scripts/build_windows.ps1` 的做法是：路径含非 ASCII 时把 `app/` 复制到 `%TEMP%\music-fetch-build\app` 构建再拷回 `app/build/windows/x64/runner/Release`。手工构建同理（robocopy 后 `flutter build windows --release`）。
+- 开发模式运行 Flutter 应用可用 `MUSIC_FETCH_SIDECAR_CMD`（如 `"<venv>/python.exe" -m music_fetch serve`，支持双引号包路径）+ `MUSIC_FETCH_SIDECAR_CWD`（music-fetch 根目录）；发布版自动使用 `<exe目录>\sidecar\magic-fetch-server.exe`。
+- **Flutter Windows 构建不能直接在工作区中文路径下进行**：MSBuild 自定义生成读取 `app.dill` 时会把中文路径转乱码（`Unable to read file`）；CMake 还会把目录联接（junction）解析回真实中文路径，所以联接无效。`scripts/build_windows.ps1` 的做法是：路径含非 ASCII 时把 `app/` 复制到 `%TEMP%\magic-fetch-build\app` 构建再拷回 `app/build/windows/x64/runner/Release`。手工构建同理（robocopy 后 `flutter build windows --release`）。
 - PyInstaller `--windowed` 的 sidecar 没有控制台，排障看 `<data_dir>/logs/sidecar.log`；`packaging/server.spec` 的 `datas` 必须包含 `music_fetch/library/migrations`，否则启动报 `no such table: downloads`。
 - **Flutter 用 `Process.start` 拉起 sidecar 后必须持续消费 stdout/stderr**（`SidecarManager._attachOutputDrain`）：不读管道会写满阻塞子进程事件循环，表现为搜索后 sidecar 无响应；控制台尾部同时作为失败页日志兜底。
 - `scripts/build_windows.ps1` 需保留 UTF-8 BOM（PowerShell 5.1 才能正确解析中文）；脚本输出中文在重定向日志里可能显示乱码，不影响执行。
@@ -113,4 +114,4 @@
 - 打开本地目录由 Flutter 端 `app/lib/core/folder_opener.dart` 的 `FolderOpener`/`WindowsFolderOpener` 负责（`explorer.exe` 打开目录、`explorer.exe /select, <文件>` 定位文件）；`AppController` 构造可注入 `folderOpener`，组件测试用 `FakeFolderOpener`；历史页与视频页已完成导出记录的「在本地目录打开」按钮都走 `revealFile` 定位文件。删除下载/导出文件按数据库记录里的 `file_path` 执行，不校验当前下载目录。
 - 「本地」页在 Flutter 端扫描下载目录（`core/local_music_scanner.dart` 的 `LocalMusicScanner`/`IoLocalMusicScanner`，测试用 `FakeLocalMusicScanner`），只通过 `GET /api/settings` 取当前 `download_dir`；只列顶层目录、不递归子目录。
 - 播放性能：audioplayers 6.8.1 默认 `FramePositionUpdater` 每帧经平台通道查询进度（约 60 次/秒），`AudioplayersBackend` 构造时改用 `TimerPositionUpdater`（250ms）；`PlayerController` 对重复的进度/时长/播放状态事件不重复通知。搜索/历史/本地页用 `context.select<PlayerController, PlaybackSelection>` 只订阅「当前曲目 + 播放状态」，进度变化只刷新底部 `PlayerBar`，不要在列表页用 `context.watch<PlayerController>()`。
-- 单实例：`app/windows/runner/main.cpp` 在创建窗口前用命名互斥量 `Local\MusicFetchApp_SingleInstance` 检查，第二实例会尝试 `FindWindowW` 激活/恢复已有窗口（按窗口类 `FLUTTER_RUNNER_WIN32_WINDOW` + 标题 `music_fetch_app`）后直接退出，不会拉起第二个 sidecar；进程退出时系统自动释放互斥量。runner 使用 `/W4 /WX` 且未开 `/utf-8`，`main.cpp` 新增注释保持 ASCII，改 runner 后需重新执行构建脚本。
+- 单实例：`app/windows/runner/main.cpp` 在创建窗口前用命名互斥量 `Local\MagicFetchApp_SingleInstance` 检查，第二实例会尝试 `FindWindowW` 激活/恢复已有窗口（按窗口类 `FLUTTER_RUNNER_WIN32_WINDOW` + 标题 `magic-fetch`）后直接退出，不会拉起第二个 sidecar；进程退出时系统自动释放互斥量。runner 使用 `/W4 /WX` 且未开 `/utf-8`，`main.cpp` 新增注释保持 ASCII，改 runner 后需重新执行构建脚本。

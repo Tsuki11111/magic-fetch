@@ -10,8 +10,8 @@ namespace {
 // Hold a per-session named mutex for the lifetime of the process so only one
 // app window can run at a time. The OS releases it when the process exits.
 constexpr wchar_t kSingleInstanceMutexName[] =
-    L"Local\\MusicFetchApp_SingleInstance";
-constexpr wchar_t kWindowTitle[] = L"music_fetch_app";
+    L"Local\\MagicFetchApp_SingleInstance";
+constexpr wchar_t kWindowTitle[] = L"magic-fetch";
 constexpr wchar_t kWindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
 
 void ActivateExistingWindow() {

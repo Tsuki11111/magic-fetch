@@ -54,6 +54,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(AppSidebar), findsOneWidget);
+    expect(find.text('magic·fetch'), findsOneWidget);
     expect(find.text('本地服务已连接'), findsOneWidget);
     expect(find.text('v1.6'), findsOneWidget);
     expect(find.text('搜索'), findsWidgets);

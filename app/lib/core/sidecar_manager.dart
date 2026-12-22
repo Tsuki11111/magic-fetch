@@ -41,16 +41,73 @@ List<String> splitCommandLine(String commandLine) {
   return tokens;
 }
 
-String defaultDataDir() {
+String _defaultDir(String localName, String homeName) {
   final localAppData = Platform.environment['LOCALAPPDATA'];
   if (localAppData != null && localAppData.isNotEmpty) {
-    return '$localAppData\\music-fetch';
+    return '$localAppData\\$localName';
   }
   final home = Platform.environment['USERPROFILE'] ??
       Platform.environment['HOME'] ??
       Directory.systemTemp.path;
-  return '$home\\.music-fetch';
+  return '$home\\$homeName';
 }
+
+String defaultDataDir() => _defaultDir('magic-fetch', '.magic-fetch');
+
+String legacyDefaultDataDir() => _defaultDir('music-fetch', '.music-fetch');
+
+/// 首次以 magic-fetch 启动时把旧版 music-fetch 数据目录迁移过来：
+/// 目标已存在或无旧目录时不动作；优先原子重命名，失败则递归复制（失败清理半成品）。
+bool migrateLegacyDataDir(String targetDir, String legacyDir) {
+  final target = Directory(targetDir);
+  if (target.existsSync()) return false;
+  final legacy = Directory(legacyDir);
+  if (!legacy.existsSync()) return false;
+  try {
+    legacy.renameSync(targetDir);
+    return true;
+  } on FileSystemException {
+    try {
+      _copyDirectorySync(legacy, target);
+      return true;
+    } on FileSystemException {
+      try {
+        if (target.existsSync()) target.deleteSync(recursive: true);
+      } on FileSystemException {
+        // 清理失败时保持旧目录原样
+      }
+      return false;
+    }
+  }
+}
+
+void _copyDirectorySync(Directory source, Directory destination) {
+  destination.createSync(recursive: true);
+  for (final entity in source.listSync(followLinks: false)) {
+    final name = entity.path.split(RegExp(r'[\\/]')).last;
+    final targetPath = '${destination.path}${Platform.pathSeparator}$name';
+    if (entity is Directory) {
+      _copyDirectorySync(entity, Directory(targetPath));
+    } else if (entity is File) {
+      entity.copySync(targetPath);
+    }
+  }
+}
+
+String? _envDataDir() {
+  final value = Platform.environment['MUSIC_FETCH_DATA_DIR'];
+  return (value != null && value.isNotEmpty) ? value : null;
+}
+
+/// 数据目录：显式参数 > 环境变量 MUSIC_FETCH_DATA_DIR > 默认目录（magic-fetch）。
+String _initialDataDir(String? explicit) {
+  if (explicit != null && explicit.isNotEmpty) return explicit;
+  return _envDataDir() ?? defaultDataDir();
+}
+
+/// 仅当既未传 dataDir 也未设置 MUSIC_FETCH_DATA_DIR 时，才在启动阶段迁移旧目录。
+bool _usesDefaultDataDir(String? explicit) =>
+    (explicit == null || explicit.isEmpty) && _envDataDir() == null;
 
 class SidecarManager extends ChangeNotifier {
   SidecarManager({
@@ -60,11 +117,13 @@ class SidecarManager extends ChangeNotifier {
     this.maxPortRetries = 3,
     this.maxAutoRestarts = 3,
     Future<Process> Function(SidecarStartSpec spec)? processStarter,
-  })  : dataDir = dataDir ??
-            (Platform.environment['MUSIC_FETCH_DATA_DIR'] ?? defaultDataDir()),
+  })  : dataDir = _initialDataDir(dataDir),
+        _shouldMigrateLegacy = _usesDefaultDataDir(dataDir),
         _starter = processStarter ?? _defaultProcessStarter;
 
   final String dataDir;
+  final bool _shouldMigrateLegacy;
+  bool _migrationChecked = false;
   final Duration readyTimeout;
   final Duration healthInterval;
   final int maxPortRetries;
@@ -158,7 +217,7 @@ class SidecarManager extends ChangeNotifier {
 
   String _bundledSidecarPath() {
     final appDir = File(Platform.resolvedExecutable).parent.path;
-    return '$appDir\\sidecar\\music-fetch-server.exe';
+    return '$appDir\\sidecar\\magic-fetch-server.exe';
   }
 
   Future<bool> _ping(String baseUrl) async {
@@ -174,6 +233,10 @@ class SidecarManager extends ChangeNotifier {
 
   Future<void> start() async {
     if (_busy || _disposed) return;
+    if (_shouldMigrateLegacy && !_migrationChecked) {
+      _migrationChecked = true;
+      migrateLegacyDataDir(dataDir, legacyDefaultDataDir());
+    }
     _busy = true;
     _healthTimer?.cancel();
     _healthTimer = null;

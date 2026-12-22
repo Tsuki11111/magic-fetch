@@ -1,5 +1,5 @@
 name: music_fetch_app
-description: "music-fetch 桌面端：多源音乐搜索、在线试听、选择性下载与本地曲库。"
+description: "magic-fetch 桌面端：多源音乐搜索、在线试听、选择性下载与本地曲库。"
 publish_to: 'none'
 version: 0.1.0+1
 
