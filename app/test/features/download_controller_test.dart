@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:music_fetch_app/core/models.dart';
+import 'package:magic_fetch_app/core/models.dart';
 
 import '../helpers/test_app.dart';
 

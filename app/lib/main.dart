@@ -6,17 +6,17 @@ import 'core/app_controller.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const MusicFetchRoot());
+  runApp(const MagicFetchRoot());
 }
 
-class MusicFetchRoot extends StatelessWidget {
-  const MusicFetchRoot({super.key});
+class MagicFetchRoot extends StatelessWidget {
+  const MagicFetchRoot({super.key});
 
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider<AppController>(
       create: (_) => AppController()..start(),
-      child: const MusicFetchApp(),
+      child: const MagicFetchApp(),
     );
   }
 }

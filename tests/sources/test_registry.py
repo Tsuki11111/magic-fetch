@@ -1,9 +1,9 @@
 import httpx
 import pytest
 
-from music_fetch.domain.models import Track
-from music_fetch.domain.source import MusicSource
-from music_fetch.sources.registry import SourceRegistry, create_default_registry
+from magic_fetch.domain.models import Track
+from magic_fetch.domain.source import MusicSource
+from magic_fetch.sources.registry import SourceRegistry, create_default_registry
 
 
 class FakeSource(MusicSource):

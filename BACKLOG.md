@@ -2,11 +2,12 @@
 
 ## 当前状态
 
-- 阶段：**M1–M7 + v1.1 视频音频导出 + v1.3 + v1.4 + 播放卡顿修复 + 单实例 + 白名单修复 + 视频页定位 + 风控提示 + v1.5 B 站视频 MP4 导出与多 P/合集批量 + 视频导出记录删除/清理 + 「曲库」更名「历史」 + 简约蓝白粉 UI 改版 + v1.6 在线试听历史/清空历史/搜索不落库/搜索页下载交互 + magic-fetch 更名与头像图标 已完成**（2026-12-22；Python 端 239 项测试、Flutter 98 项测试通过，`flutter analyze` 0 问题；`scripts/build_windows.ps1` 一键产出 `dist/magic-fetch-windows-x64.zip` 约 35.4MB（37,169,041 字节），已覆盖部署 `D:\MusicFetch` 并启动验证）
-- magic-fetch 更名与图标已完成（2026-12-22）：对外品牌改为 **magic-fetch**（侧栏 `magic·fetch`、MaterialApp title、窗口标题、exe `magic-fetch.exe`、sidecar `magic-fetch-server.exe`、绿色包 `magic-fetch-windows-x64.zip`、Runner.rc 元数据、CLI prog、README/CLAUDE 同步）；exe/窗口图标替换为用户提供的头像图（裁剪掉右下角「AI生成」水印、圆角透明、16/24/32/48/64/128/256 多尺寸 ICO）；数据目录默认改为 `%LOCALAPPDATA%\magic-fetch`，`SidecarManager.start()` 首次启动自动把旧 `%LOCALAPPDATA%\music-fetch` 重命名迁移（失败则复制并清理半成品；目标已存在不动、显式参数/旧环境变量优先）；内部 Python 包 `music_fetch`、环境变量 `MUSIC_FETCH_*`、GitHub 仓库名按约定保持不变。验证：Flutter 新增 2 项数据迁移测试，98 项测试通过、`flutter analyze` 0 问题；重建 `dist/magic-fetch-windows-x64.zip` 并部署 `D:\MusicFetch`，实机核对图标（exe 内嵌资源与窗口图标）、品牌与旧数据迁移。
+- 阶段：**M1–M7 + v1.1 视频音频导出 + v1.3 + v1.4 + 播放卡顿修复 + 单实例 + 白名单修复 + 视频页定位 + 风控提示 + v1.5 B 站视频 MP4 导出与多 P/合集批量 + 视频导出记录删除/清理 + 「曲库」更名「历史」 + 简约蓝白粉 UI 改版 + v1.6 在线试听历史/清空历史/搜索不落库/搜索页下载交互 + magic-fetch 更名与头像图标 + 仓库/代码包彻底更名 已完成**（2026-12-22；Python 端 239 项测试、Flutter 98 项测试通过，`flutter analyze` 0 问题；`scripts/build_windows.ps1` 一键产出 `dist/magic-fetch-windows-x64.zip` 约 35.4MB（37,171,318 字节），已覆盖部署 `D:\MusicFetch` 并启动验证）
+- 仓库与代码包彻底更名已完成（2026-12-22，v1.6.1）：GitHub 仓库 `Tsuki11111/music-fetch` → `magic-fetch`（旧链接自动重定向）；Python 包目录 `music_fetch/` → `magic_fetch/`（全部 import、`pyproject.toml`、PyInstaller spec、测试与脚本同步）；Flutter 包 `music_fetch_app` → `magic_fetch_app`（全部 `package:` 导入）、类 `MusicFetchApp`/`MusicFetchRoot`/`MusicFetchError` → `MagicFetchApp`/`MagicFetchRoot`/`MagicFetchError`；请求头 `X-Music-Fetch-Token` → `X-Magic-Fetch-Token`（服务端兼容旧头）、环境变量 `MUSIC_FETCH_*` → `MAGIC_FETCH_*`（Python 与 Flutter 均兼容读取旧变量，新变量优先）；CLI/日志/文档同步。验证：Python 239 项 pytest、Flutter 98 项测试通过、`flutter analyze` 0 问题；重建 `dist/magic-fetch-windows-x64.zip` 并部署 `D:\MusicFetch`，创建 Release v1.6.1。
+- magic-fetch 更名与图标已完成（2026-12-22）：对外品牌改为 **magic-fetch**（侧栏 `magic·fetch`、MaterialApp title、窗口标题、exe `magic-fetch.exe`、sidecar `magic-fetch-server.exe`、绿色包 `magic-fetch-windows-x64.zip`、Runner.rc 元数据、CLI prog、README/CLAUDE 同步）；exe/窗口图标替换为用户提供的头像图（裁剪掉右下角「AI生成」水印、圆角透明、16/24/32/48/64/128/256 多尺寸 ICO）；数据目录默认改为 `%LOCALAPPDATA%\magic-fetch`，`SidecarManager.start()` 首次启动自动把旧 `%LOCALAPPDATA%\music-fetch` 重命名迁移（失败则复制并清理半成品；目标已存在不动、显式参数/旧环境变量优先）；当时仅对外品牌改名，内部 Python 包 `music_fetch`、环境变量 `MUSIC_FETCH_*`、GitHub 仓库名保持不变；随后已彻底更名为 `magic_fetch` / `magic-fetch`（见上条）。验证：Flutter 新增 2 项数据迁移测试，98 项测试通过、`flutter analyze` 0 问题；重建 `dist/magic-fetch-windows-x64.zip` 并部署 `D:\MusicFetch`，实机核对图标（exe 内嵌资源与窗口图标）、品牌与旧数据迁移。
 - v1.6 播放历史与搜索会话已完成（2026-12-22；需求 `docs/requirements.md` v1.6 §5.11–§5.14、AC-13～AC-17，设计 `docs/design/0004-play-history-and-search-session.md` 方案 A）：
   - 数据与仓储：迁移 `0004_play_history.sql` 给 `tracks` 增加 `played_at`（UTC ISO）与索引，并清理旧版仅搜索、无下载记录的遗留曲目（有下载记录的保留、`played_at` 为空，不回溯）；`Repository` 新增 `get_track_by_key` / `insert_track_with_id`（显式负 rowid 保持临时 ID、不影响后续自增）/ `mark_track_played` / `list_tracks(played_only=True)`（按最近试听倒序）/ `clear_history()`（清 `played_at` 并删除无下载记录曲目，保留下载记录与本地文件）；
-  - 搜索会话与试听：新增 `music_fetch/service/pending_tracks.py` 的 `PendingTrackStore`（临时 ID 自 `-(2^52)` 递减，同会话去重、单调不复用；空实例为假值，判断传入须用 `is not None`）；`SearchService` 不再写库，库中已有曲目复用原记录并刷新元数据，新曲目只进内存待定会话；`StreamProxy.open_stream` 非 HEAD 且上游成功后按原临时 ID 落库并写 `played_at`（HEAD/上游失败不落库不记历史）；`DownloadManager.create_tasks` 对待定曲目按原 ID 落库后建任务；新搜索覆盖上一轮会话，新增 `DELETE /api/search/session`（Flutter 离开搜索页时调用）；`GET /api/library` 只返回在线试听过的曲目，新增 `DELETE /api/library/history`；
+  - 搜索会话与试听：新增 `magic_fetch/service/pending_tracks.py` 的 `PendingTrackStore`（临时 ID 自 `-(2^52)` 递减，同会话去重、单调不复用；空实例为假值，判断传入须用 `is not None`）；`SearchService` 不再写库，库中已有曲目复用原记录并刷新元数据，新曲目只进内存待定会话；`StreamProxy.open_stream` 非 HEAD 且上游成功后按原临时 ID 落库并写 `played_at`（HEAD/上游失败不落库不记历史）；`DownloadManager.create_tasks` 对待定曲目按原 ID 落库后建任务；新搜索覆盖上一轮会话，新增 `DELETE /api/search/session`（Flutter 离开搜索页时调用）；`GET /api/library` 只返回在线试听过的曲目，新增 `DELETE /api/library/history`；
   - CLI：`search` 不再落库，新增 `--download 1,3`（同一进程内按结果序号下载）；`download <track_id>` 仅对已落库曲目生效；
   - Flutter：搜索页默认不显示复选框、每行最右「下载」按钮单曲入队；结果计数行「多选 / 完成」开关进入多选模式（复选框 + 选中条，下载所选入队后自动退出，手动完成或新搜索清空勾选）；历史页头部「清空历史」（确认弹窗、提示清理数量、重置筛选）；设置页数据目录行新增「打开本地目录」；`HomeShell` 离开搜索页调用 `endSession`、切到历史页刷新列表；侧栏版本徽标更新为 v1.6、搜索页副标题文案更新；
   - 验证：Python 239 项 pytest 通过（新增 `tests/library/test_play_history.py` 4 项、`tests/service/test_pending_tracks.py` 2 项、`tests/service/test_v16_api.py` 5 项、`tests/test_cli.py` 新增 2 项并更新既有搜索/下载/API 用例）；Flutter 96 项测试通过、`flutter analyze` 0 问题；冻结 sidecar 真实网络 E2E：搜索 5 条不落库 → Range 试听落库并写 `played_at`、历史 1 条 → 二次搜索复用已落库 id、旧会话临时 ID 404、未试听不落库 → 清空会话/清空历史计数与删库正确 → HEAD 探测不落库不记历史；重建绿色包并覆盖部署 `D:\MusicFetch`，实机启动核对界面。
@@ -26,7 +27,7 @@
   - 验证：`test_url`/`test_resolver`/`test_downloader`/`test_tools`/`test_manager`/`test_repository_video`/`test_video_api`/`test_cli` 离线单测通过（全量 222 passed）；Flutter 79 项测试通过、`flutter analyze` 0 问题；真实网络 E2E：`video BV1h7C1z6E3c --format mp4` 导出成功，ffprobe 确认 H.264 1080×1920 + AAC 208.8kbps、时长 57.887s、`moov` 位于 `mdat` 之前；多 P `BV1bK411W797` 解析 23 项、合集 `lists/3662502` 解析 64 项（>50 被 422 拦截）、系列/收藏夹/空间链接中文拒绝；冻结 sidecar 冒烟（健康/工具/解析/422/404/400 与迁移后列结构）通过；覆盖部署 `D:\MusicFetch`，历史库 3 条记录迁移后均为 `format=m4a`，新实例健康检查 ok
 - 发布版验证（M1–M7）：zip 解压到干净 ASCII 路径可直接运行；经用户实测多关键词搜索（全部 7 源聚合，ccMixter 偶发超时会在页面提示）与多源在线试听（Audius、网易云、咪咕）正常，播放进度走时，sidecar 全程健康 200 未再重启；下载/曲库/设置页由 Flutter 测试与 Python 端真实网络 E2E 覆盖
 - v1.1 视频音频导出验证：
-  - 真实网络 CLI：`music-fetch video BV1h7C1z6E3c` 成功导出 `建安叹 - ... [B站].m4a`（1,522,259 字节），ffprobe 确认仅一条 `audio/aac` 流（208.8 kbps、57.887s，与视频时长一致，title/artist 元数据正确）；
+  - 真实网络 CLI：`magic-fetch video BV1h7C1z6E3c` 成功导出 `建安叹 - ... [B站].m4a`（1,522,259 字节），ffprobe 确认仅一条 `audio/aac` 流（208.8 kbps、57.887s，与视频时长一致，title/artist 元数据正确）；
   - 真实网络 API（TestClient 走完整 FastAPI 应用）：`/api/video/tools` 200、无 token 401、`resolve` 200、`exports` 创建→轮询→done、同 URL 复用返回同一 done 记录、非 B 站 URL 400 `INVALID_VIDEO_URL`、删除文件 200 且记录保留；
   - Flutter：`flutter analyze` 0 问题、53 项测试通过（新增视频模型/API/控制器/页面/四导航测试）；用临时 golden 截图检查浅色与深色下搜索/曲库/视频/设置四页视觉（临时文件已删）；
   - 打包后冻结 sidecar 冒烟见下方「已完成」。
@@ -48,8 +49,8 @@
 - 五家平台均为非官方接口，可能随平台改动失效；单源失效不影响其他源与本地曲库。
 - ccMixter CDN 实测约 13KB/s，下载大文件耗时较长；搜索偶发超时会在界面顶部提示「部分音源暂不可用」。
 - **Flutter 启动 sidecar 后必须持续消费子进程 stdout/stderr**：`Process.start` 默认接管道，不读取的话 sidecar 写日志（httpx 每次请求一条 INFO）很快把管道写满并阻塞事件循环，表现为搜索后健康检查超时、应用自动重启 sidecar。已在 `SidecarManager._attachOutputDrain` 修复并保留控制台尾部作失败日志兜底。
-- **路径含中文时 Flutter Windows 构建失败**：`scripts/build_windows.ps1` 自动把 `app/` 复制到 `%TEMP%\music-fetch-build\app` 构建后拷回；PowerShell 5.1 要求脚本带 UTF-8 BOM 才能正确显示中文提示。
-- 视频导出依赖系统 ffmpeg/ffprobe（`MUSIC_FETCH_FFMPEG`/`MUSIC_FETCH_FFPROBE` 可覆盖路径），不随绿色包分发；缺失时「视频」页横幅提示并禁用导出。
+- **路径含中文时 Flutter Windows 构建失败**：`scripts/build_windows.ps1` 自动把 `app/` 复制到 `%TEMP%\magic-fetch-build\app` 构建后拷回；PowerShell 5.1 要求脚本带 UTF-8 BOM 才能正确显示中文提示。
+- 视频导出依赖系统 ffmpeg/ffprobe（`MAGIC_FETCH_FFMPEG`/`MAGIC_FETCH_FFPROBE` 可覆盖路径），不随绿色包分发；缺失时「视频」页横幅提示并禁用导出。
 - yt-dlp 固定在 `2026.12.12`：接口/格式字段随版本可能变化，升级需回归 `tests/video/test_resolver.py`；B 站风控（`v_voucher`/412/`-352`）会解析失败，只提示中文原因不绕过。
 - 加入 yt-dlp 后 sidecar 约 38MB、绿色包约 34MB（比 M7 约 +4MB）；`packaging/server.spec` 必须保留 `collect_submodules("yt_dlp")`。
 
@@ -67,20 +68,20 @@
 - [x] M5：五家主流平台适配器（网易云/QQ/酷狗/酷我/咪咕）spike 实测 + 实现 + mock 测试；端到端试听冒烟通过（2026-12-20）
 - [x] 环境准备：Flutter SDK 3.50.3（`D:\flutter-sdk\flutter`）+ Visual Studio Build Tools 2022 C++ 桌面工作负载（2026-12-20）
 - [x] M6：Flutter Windows 应用（SidecarManager、搜索、曲库、下载、播放器、设置），39 项测试 + analyze 0 问题（2026-12-20）
-- [x] M7：PyInstaller windowed sidecar（33MB，含 migrations）+ Flutter release + `scripts/build_windows.ps1` 一键打包 → `dist/music-fetch-windows-x64.zip`（约 30MB）；解压到干净目录启动即用（2026-12-20）
+- [x] M7：PyInstaller windowed sidecar（33MB，含 migrations）+ Flutter release + `scripts/build_windows.ps1` 一键打包 → `dist/magic-fetch-windows-x64.zip`（约 30MB）；解压到干净目录启动即用（2026-12-20）
 - [x] 修复发布版搜索后 sidecar 冻结：`SidecarManager` 排空子进程 stdout/stderr 管道；重建后解压 zip 实测搜索正常、健康检查持续 200，用户实测多源在线试听正常（2026-12-20）
 - [x] v1.1 需求与设计：`docs/requirements.md` v1.1（§5.9 / AC-09）；方案调研选定 yt-dlp 解析 + 自研封装；`docs/design/0002-bilibili-audio-export.md` 经用户确认（2026-12-20）
-- [x] v1.1 Python：`music_fetch/video/`（url/resolver/downloader/tools/manager）、迁移 0002 `video_exports`、Repository 方法、`VideoService`、7 个 `/api/video/*` 路由、CLI `video`；离线单测 + 真实网络 E2E 通过（2026-12-20）
+- [x] v1.1 Python：`magic_fetch/video/`（url/resolver/downloader/tools/manager）、迁移 0002 `video_exports`、Repository 方法、`VideoService`、7 个 `/api/video/*` 路由、CLI `video`；离线单测 + 真实网络 E2E 通过（2026-12-20）
 - [x] v1.1 Flutter：「视频」页（解析预览、导出记录、进度/取消/重试/删除文件、ffmpeg 缺失横幅）+ `VideoController` + 导航第 3 项 + 测试（2026-12-20）
 - [x] UI 打磨：全局 `_buildTheme`（圆角输入框/按钮/卡片/芯片/对话框/进度条/滑块/滚动条、导航栏）、品牌标识、四个页面统一 1040 宽布局与卡片式列表、空态/错误横幅/播放条重绘、深色模式对比度修正（2026-12-20）
 - [x] 搜索页只展示可下载曲目：过滤掉 `downloadable=false`（VIP/付费/酷狗仅元数据等），全部不可下载时提示「未找到可下载的曲目，换个关键词或音源试试」；API/CLI 保持完整结果（需求 v1.2，2026-12-20）
 - [x] 退出联动：父进程看门狗检查间隔 2s → 0.5s，关闭应用窗口 / 应用崩溃后 sidecar 在 1 秒内自动退出（已用第二实例实测：关窗口后 app 立即退出、sidecar 不残留）
-- [x] v1.1 打包：`server.spec` 收集 yt-dlp；重建 `dist/music-fetch-windows-x64.zip`（34.5 MB）；冻结 sidecar 冒烟（2026-12-20）
+- [x] v1.1 打包：`server.spec` 收集 yt-dlp；重建 `dist/magic-fetch-windows-x64.zip`（34.5 MB）；冻结 sidecar 冒烟（2026-12-20）
 - [x] 中文字体修复：`_buildTheme` 显式指定 `Microsoft YaHei UI`（回退 `Microsoft YaHei`、`Segoe UI`），不再依赖 Flutter 默认中文回退字体（原先标题字形偏细、笔画观感异常）；重建绿色包并覆盖部署 `D:\MusicFetch`，实机抓图确认标题为微软雅黑 UI 粗体（2026-12-20）
 - [x] v1.3 本地目录打开与删除修复：曲库页已下载曲目新增「在本地目录打开」（`explorer.exe /select,` 定位文件）；设置页下载目录新增「打开本地目录」；删除本地文件与视频导出文件不再校验当前下载目录（按记录 `file_path` 删除，改目录后旧文件仍可删）；Python 146 项、Flutter 59 项测试通过，实机验证资源管理器定位中文文件名（2026-12-20）
 - [x] v1.4「本地」页：侧边导航新增「本地」入口，扫描当前下载目录顶层音频文件（mp3/m4a/aac/flac/wav/ogg/opus/wma，按修改时间倒序），解析 `歌手 - 歌名 [来源]` 文件名展示，支持播放/暂停与队列切歌、在本地目录打开、打开下载目录、刷新；目录为空/不存在有引导；Flutter 67 项测试通过（2026-12-20）
 - [x] 播放卡顿修复：定位 audioplayers 默认 `FramePositionUpdater` 每帧（约 60 次/秒）经平台通道查进度并触发 `PlayerController.notifyListeners`，而搜索/曲库/本地页在 `IndexedStack` 中始终挂载且整页 `watch<PlayerController>()`，导致播放时每帧重建全部页面；改为 `TimerPositionUpdater(250ms)`、控制器对重复事件去重、列表页改用 `context.select` 只订阅当前曲目与播放状态（进度只刷新底部播放条）；Flutter 69 项测试通过、analyze 0 问题（2026-12-20）
-- [x] 单实例限制：Windows runner 入口（`app/windows/runner/main.cpp`）用命名互斥量 `Local\MusicFetchApp_SingleInstance` 保证只允许一个应用窗口；重复启动时第二实例激活/恢复已有窗口后退出（不创建窗口、不拉起 sidecar），关闭已有窗口后互斥量随进程释放。实机验证：重复启动仍只有 1 个 app + 1 个 sidecar、第二实例退出码 0；最小化已有窗口后被第二实例恢复；关闭后可正常重新启动（2026-12-20）
+- [x] 单实例限制：Windows runner 入口（`app/windows/runner/main.cpp`）用命名互斥量 `Local\MagicFetchApp_SingleInstance` 保证只允许一个应用窗口；重复启动时第二实例激活/恢复已有窗口后退出（不创建窗口、不拉起 sidecar），关闭已有窗口后互斥量随进程释放。实机验证：重复启动仍只有 1 个 app + 1 个 sidecar、第二实例退出码 0；最小化已有窗口后被第二实例恢复；关闭后可正常重新启动（2026-12-20）
 - [x] 音轨域名白名单修复：B 站部分视频（如 BV1Tc5i6JEQJ、BV1n8CXz1EkH）的音轨被分配到 B 站自有 PCDN 域名 `*.edge.mountaintoys.cn`，原白名单只含 `bilivideo.com`/`bilivideo.cn`/`akamaized.net`/`acgvideo.com` 导致报「音轨下载地址不在允许的域名范围内」；白名单新增 `mountaintoys.cn`，且 `VideoExportManager` 改为优先选择码率最高且在允许域名内的音轨（最高码率在未知 CDN 时回退到较低码率白名单流）。新增下载器白名单单测与 2 项 manager 测试（Python 165 项通过），真实网络 CLI 复测两个视频均导出成功（2026-12-21）
 - [x] 视频页导出文件定位：视频页已完成且有文件的导出记录新增「在本地目录打开」按钮（`explorer.exe /select,` 定位 `.m4a`，与曲库页/本地页一致，失败提示无法打开本地目录）；Flutter 71 项测试通过、analyze 0 问题（2026-12-21）
 - [x] 风控/限流错误提示补全：yt-dlp 的 `You have exceeded the rate limit. Try again later`、`Request is blocked by server (412)` 等限流/412 报错原先会原样露出英文；统一映射为中文风控提示，并说明原因（当前网络可能被限流或正在使用代理）与建议（稍后或关闭代理后重试），仍遵守不传 Cookie、不绕过风控的约束。新增 3 项映射测试（Python 168 项通过）；重新打包并部署（2026-12-21）

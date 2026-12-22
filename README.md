@@ -6,7 +6,7 @@
 
 ## 下载安装（Windows 一键绿色包）
 
-本仓库的 [Releases](https://github.com/Tsuki11111/music-fetch/releases/latest) 页面提供可直接运行的绿色包 `magic-fetch-windows-x64.zip`（约 35.3 MB）：
+本仓库的 [Releases](https://github.com/Tsuki11111/magic-fetch/releases/latest) 页面提供可直接运行的绿色包 `magic-fetch-windows-x64.zip`（约 35.3 MB）：
 
 1. 下载并解压到任意目录（建议使用不含中文或空格的英文路径）。
 2. 双击 `magic-fetch.exe` 即可运行，无需安装 Python 或其他依赖。
@@ -43,7 +43,7 @@
 
 ```
 magic-fetch/
-  music_fetch/            Python 端
+  magic_fetch/            Python 端
     domain/               领域模型与 MusicSource 抽象、错误体系
     sources/              7 个音源适配器 + HttpSource 基类 + 注册表
     library/              SQLite Repository 与迁移脚本
@@ -70,17 +70,17 @@ magic-fetch/
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m pytest -q
-.\.venv\Scripts\python.exe -m music_fetch search "晴天" --limit 5 --sources netease,qqmusic
-.\.venv\Scripts\python.exe -m music_fetch search "晴天" --limit 5 --download 1,3
-.\.venv\Scripts\python.exe -m music_fetch video "https://www.bilibili.com/video/BV1xx411c7mD"
-.\.venv\Scripts\python.exe -m music_fetch video "BV1xx411c7mD" --format mp4
-.\.venv\Scripts\python.exe -m music_fetch video "https://space.bilibili.com/2142762/lists/3662502" --format mp4
-.\.venv\Scripts\python.exe -m music_fetch serve --port 8765 --token <token>
+.\.venv\Scripts\python.exe -m magic_fetch search "晴天" --limit 5 --sources netease,qqmusic
+.\.venv\Scripts\python.exe -m magic_fetch search "晴天" --limit 5 --download 1,3
+.\.venv\Scripts\python.exe -m magic_fetch video "https://www.bilibili.com/video/BV1xx411c7mD"
+.\.venv\Scripts\python.exe -m magic_fetch video "BV1xx411c7mD" --format mp4
+.\.venv\Scripts\python.exe -m magic_fetch video "https://space.bilibili.com/2142762/lists/3662502" --format mp4
+.\.venv\Scripts\python.exe -m magic_fetch serve --port 8765 --token <token>
 ```
 
-B 站导出需要系统安装 `ffmpeg` 与 `ffprobe` 并在 `PATH` 中（或用环境变量 `MUSIC_FETCH_FFMPEG` / `MUSIC_FETCH_FFPROBE` 指定可执行文件路径）；未检测到 ffmpeg 时「视频」页会给出提示并禁用导出。ffmpeg 不随绿色包分发。
+B 站导出需要系统安装 `ffmpeg` 与 `ffprobe` 并在 `PATH` 中（或用环境变量 `MAGIC_FETCH_FFMPEG` / `MAGIC_FETCH_FFPROBE` 指定可执行文件路径）；未检测到 ffmpeg 时「视频」页会给出提示并禁用导出。ffmpeg 不随绿色包分发。
 
-本地服务默认只监听 `127.0.0.1`，除 `/api/health` 外都需要 `X-Music-Fetch-Token`（流接口也接受 `?token=`）。数据目录默认 `%LOCALAPPDATA%\magic-fetch`（首次启动会把旧 `%LOCALAPPDATA%\music-fetch` 迁移过来），可用 `--data-dir` 或环境变量 `MUSIC_FETCH_DATA_DIR` 覆盖。
+本地服务默认只监听 `127.0.0.1`，除 `/api/health` 外都需要 `X-Magic-Fetch-Token`（流接口也接受 `?token=`）。数据目录默认 `%LOCALAPPDATA%\magic-fetch`（首次启动会把旧 `%LOCALAPPDATA%\music-fetch` 迁移过来），可用 `--data-dir` 或环境变量 `MAGIC_FETCH_DATA_DIR` 覆盖。
 
 ### Flutter 端
 
@@ -101,8 +101,8 @@ flutter test
 开发模式运行（不打包 sidecar，用环境变量让应用拉起 venv 中的 Python 端）：
 
 ```powershell
-$env:MUSIC_FETCH_SIDECAR_CMD = "D:\Claude临时会话\讨论区\music-fetch\.venv\Scripts\python.exe -m music_fetch serve"
-$env:MUSIC_FETCH_SIDECAR_CWD = "D:\Claude临时会话\讨论区\music-fetch"
+$env:MAGIC_FETCH_SIDECAR_CMD = "D:\path\to\magic-fetch\.venv\Scripts\python.exe -m magic_fetch serve"
+$env:MAGIC_FETCH_SIDECAR_CWD = "D:\path\to\magic-fetch"
 flutter run -d windows
 ```
 

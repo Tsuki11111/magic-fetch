@@ -1,13 +1,13 @@
 import httpx
 import pytest
 
-from music_fetch.domain.errors import (
+from magic_fetch.domain.errors import (
     SourceParseError,
     TrackNotDownloadableError,
     TrackNotPlayableError,
 )
-from music_fetch.domain.models import Track
-from music_fetch.sources.migu import MiguSource
+from magic_fetch.domain.models import Track
+from magic_fetch.sources.migu import MiguSource
 
 MIGU_SEARCH_RESPONSE = {
     "code": "000000",

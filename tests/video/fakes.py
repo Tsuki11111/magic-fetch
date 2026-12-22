@@ -8,7 +8,7 @@ from typing import Any
 
 import httpx
 
-from music_fetch.video.models import (
+from magic_fetch.video.models import (
     BiliAudioStream,
     BiliVideoInfo,
     BiliVideoStream,
@@ -18,8 +18,8 @@ from music_fetch.video.models import (
     VideoRef,
     VideoTarget,
 )
-from music_fetch.video.resolver import VideoResolver
-from music_fetch.video.tools import MediaProbe, MediaToolchain, MediaToolsStatus
+from magic_fetch.video.resolver import VideoResolver
+from magic_fetch.video.tools import MediaProbe, MediaToolchain, MediaToolsStatus
 
 AUDIO_URL = "https://upos-sz-mirrorcos.bilivideo.com/upgcxcode/audio.m4s"
 AUDIO_BYTES = b"FAKE-AAC-FRAME" * 40

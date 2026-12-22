@@ -1,14 +1,14 @@
 import httpx
 import pytest
 
-from music_fetch.domain.errors import (
+from magic_fetch.domain.errors import (
     SourceRequestError,
     SourceTimeoutError,
     TrackNotDownloadableError,
     TrackNotPlayableError,
 )
-from music_fetch.domain.models import Track
-from music_fetch.sources.audius import AudiusSource
+from magic_fetch.domain.models import Track
+from magic_fetch.sources.audius import AudiusSource
 
 AUDIUS_SEARCH_RESPONSE = {
     "data": [
@@ -103,7 +103,7 @@ async def test_resolve_stream_and_download() -> None:
         extra={"track_id": "YmJWK"},
     )
     stream = await source.resolve_stream(track)
-    assert stream.url == "https://api.audius.co/v1/tracks/YmJWK/stream?app_name=music-fetch"
+    assert stream.url == "https://api.audius.co/v1/tracks/YmJWK/stream?app_name=magic-fetch"
     assert stream.media_type == "audio/mpeg"
 
     download = await source.resolve_download(track)
@@ -143,7 +143,7 @@ async def test_http_errors_are_converted() -> None:
 
 async def test_parse_error_on_unexpected_payload() -> None:
     source = make_source(lambda request: httpx.Response(200, json={"unexpected": True}))
-    from music_fetch.domain.errors import SourceParseError
+    from magic_fetch.domain.errors import SourceParseError
 
     with pytest.raises(SourceParseError):
         await source.search("x", limit=1)

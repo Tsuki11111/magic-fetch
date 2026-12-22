@@ -27,7 +27,7 @@ v1.5 及之前，「历史」页展示的是 `tracks` 全表——搜索时 `Sea
 
 ## 3. 数据模型与迁移
 
-### 3.1 迁移 `music_fetch/library/migrations/0004_play_history.sql`
+### 3.1 迁移 `magic_fetch/library/migrations/0004_play_history.sql`
 
 ```sql
 -- 0004 在线试听历史：记录最近试听时间；清理历史遗留的「仅搜索、无下载记录」曲目
@@ -47,7 +47,7 @@ DELETE FROM tracks WHERE id NOT IN (SELECT DISTINCT track_id FROM downloads);
 
 ## 4. Python 端设计
 
-### 4.1 新模块 `music_fetch/service/pending_tracks.py`
+### 4.1 新模块 `magic_fetch/service/pending_tracks.py`
 
 ```python
 PENDING_ID_BASE = -(1 << 52)
@@ -70,7 +70,7 @@ class PendingTrackStore:
 - 实例由 `create_app` 创建并注入 `SearchService`、`DownloadManager`、`StreamProxy`（各构造函数增加可选参数 `pending_store`，缺省自动新建，兼容既有单测）。
 - 单进程单事件循环访问，无锁；搜索会话仅保存一轮结果（7 源 × limit ≤ 350 条），内存开销可忽略。
 
-### 4.2 仓储 `music_fetch/library/repository.py`
+### 4.2 仓储 `magic_fetch/library/repository.py`
 
 - `get_track_by_key(source, source_track_id) -> TrackRecord | None`。
 - `insert_track_with_id(track_id: int, track: Track) -> TrackRecord`：显式 `id` 插入（若该 id 已存在返回现有记录；唯一键冲突时抛 `sqlite3.IntegrityError`，正常流程不会发生）。
@@ -81,7 +81,7 @@ class PendingTrackStore:
   2. `DELETE FROM tracks WHERE id NOT IN (SELECT DISTINCT track_id FROM downloads)` → `removed_tracks`（此时所有剩余曲目均为未试听，无下载记录的即「未下载且无下载记录」；有任意下载记录——含失败/取消/已下载——的保留）。
   - 不触碰 `downloads`、`settings`、`video_exports`、本地文件。
 
-### 4.3 搜索 `music_fetch/service/search_service.py`
+### 4.3 搜索 `magic_fetch/service/search_service.py`
 
 - `SearchService(repository, registry, *, pending_store=None, per_source_timeout=8.0)`。
 - `search()`：并发抓取、失败隔离、排序与过滤不变；抓取结束后：
@@ -92,7 +92,7 @@ class PendingTrackStore:
 - 返回 `SearchResult.items: list[SearchTrack]`（`SearchTrack` 含 `id`、`track: Track`、`record: TrackRecord | None`；`record is None` 表示待定曲目），保留 `failures`。
 - API 路由 `GET /api/search`：`record` 非空走 `library_service.to_dtos([record])`；待定为 `TrackDTO(id=临时ID, …, downloaded=False, download_status=None, local_path=None)`。
 
-### 4.4 流代理 `music_fetch/streaming/proxy.py`
+### 4.4 流代理 `magic_fetch/streaming/proxy.py`
 
 - 构造函数增加 `pending_store: PendingTrackStore | None = None`。
 - `open_stream(track_id, ...)`：
@@ -101,18 +101,18 @@ class PendingTrackStore:
   3. 上游成功打开且 `method.upper() != "HEAD"` 时：临时曲目先 `pending_store.persist(track_id, repository)` 按原 ID 落库，再调用 `repository.mark_track_played(track_id)`（Range 续传/拖动再次拉流会更新最近试听时间，仍只保留一条记录）；HEAD 探测与上游失败均不落库、不记历史。
 - 已下载曲目（Flutter 直接播本地文件）不经过本接口，因此不会写入或更新历史，符合「仅在线试听」。
 
-### 4.5 下载管理 `music_fetch/download/manager.py`
+### 4.5 下载管理 `magic_fetch/download/manager.py`
 
 - 构造函数增加 `pending_store: PendingTrackStore | None = None`。
 - `create_tasks(track_ids)`：每个 id 先 `repository.get_track`；不存在则 `pending_store.persist(id, repository)`；再按既有逻辑校验 `downloadable`、复用/创建任务。落库后 `downloads.track_id` 与临时 ID 相同，`_to_dto`、轮询、重试、取消、删除本地文件均无需改动。
 - 任务失败/取消后曲目仍在 `tracks`（有下载记录），不被清空历史以外逻辑删除。
 
-### 4.6 历史与清空服务 `music_fetch/service/library_service.py`
+### 4.6 历史与清空服务 `magic_fetch/service/library_service.py`
 
 - `list_tracks(...)` 传 `played_only=True`。
 - `clear_history() -> CleanupResult`：调用 `repository.clear_history()`，返回 `{cleared, removed_tracks}`。
 
-### 4.7 服务与路由 `music_fetch/service/app.py`、`context.py`、`schemas.py`
+### 4.7 服务与路由 `magic_fetch/service/app.py`、`context.py`、`schemas.py`
 
 - `create_app` 创建 `pending_store = PendingTrackStore()`，注入 `SearchService`、`StreamProxy`、`DownloadManager`；`AppContext` 保存 `pending_store`（供路由使用）。
 - 新增 DTO：
@@ -123,7 +123,7 @@ class PendingTrackStore:
   - `DELETE /api/library/history` → 清空试听历史并清理未下载且无下载记录的曲目，返回 `{"cleared": n, "removed_tracks": m}`。
 - 既有 `GET /api/search`、`POST /api/downloads`、`GET/HEAD /api/stream/{track_id}`、`GET /api/library` 路径与字段保持兼容；`GET /api/library` 语义变为「在线试听过的曲目」。
 
-### 4.8 CLI `music_fetch/cli/main.py`
+### 4.8 CLI `magic_fetch/cli/main.py`
 
 - `search`：不再落库；打印结果（序号、来源、歌名、歌手、时长、试听、下载、曲目 ID 列显示临时 ID 或数据库 ID 并标注来源）；新增 `--download` 选项，接受逗号分隔序号（如 `--download 1,3`），在同一进程内将对应待定/已存在曲目入队下载并等待完成（复用 `_download` 的等待逻辑），进程结束未下载的待定曲目自然丢弃。
 - `download <track_id...>`：仍按数据库已落库曲目下载；帮助文案注明「按曲目 id 下载（仅已落库曲目）」。

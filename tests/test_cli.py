@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from music_fetch.cli.main import build_parser, main
-from music_fetch.sources.registry import SourceRegistry
+from magic_fetch.cli.main import build_parser, main
+from magic_fetch.sources.registry import SourceRegistry
 from tests.helpers import FakeSource, make_track
 
 
@@ -46,8 +46,8 @@ def test_sources_lists_builtin_sources(tmp_path: Path, capsys) -> None:
 
 
 def test_search_prints_table_and_does_not_persist(tmp_path: Path, capsys, monkeypatch) -> None:
-    from music_fetch.library.repository import Repository
-    from music_fetch.service.pending_tracks import PENDING_ID_BASE
+    from magic_fetch.library.repository import Repository
+    from magic_fetch.service.pending_tracks import PENDING_ID_BASE
 
     registry = SourceRegistry()
     registry.register(
@@ -56,7 +56,7 @@ def test_search_prints_table_and_does_not_persist(tmp_path: Path, capsys, monkey
             tracks=[make_track("fake", "1", title="晴天", artist="周杰伦", duration_ms=269000)],
         )
     )
-    monkeypatch.setattr("music_fetch.cli.main.create_default_registry", lambda: registry)
+    monkeypatch.setattr("magic_fetch.cli.main.create_default_registry", lambda: registry)
     code = main(["--data-dir", str(tmp_path), "search", "晴天", "--limit", "5"])
     output = capsys.readouterr().out
     assert code == 0
@@ -70,15 +70,15 @@ def test_search_prints_table_and_does_not_persist(tmp_path: Path, capsys, monkey
 def test_search_download_same_process_persists_and_downloads(tmp_path: Path, capsys, monkeypatch) -> None:
     import asyncio
 
-    from music_fetch.library.repository import Repository
-    from music_fetch.service.pending_tracks import PENDING_ID_BASE
-    from music_fetch.service.schemas import DownloadDTO
+    from magic_fetch.library.repository import Repository
+    from magic_fetch.service.pending_tracks import PENDING_ID_BASE
+    from magic_fetch.service.schemas import DownloadDTO
 
     registry = SourceRegistry()
     registry.register(
         FakeSource("fake", "Fake", tracks=[make_track("fake", "1", title="晴天")])
     )
-    monkeypatch.setattr("music_fetch.cli.main.create_default_registry", lambda: registry)
+    monkeypatch.setattr("magic_fetch.cli.main.create_default_registry", lambda: registry)
 
     class FakeDownloadManager:
         last = None
@@ -116,7 +116,7 @@ def test_search_download_same_process_persists_and_downloads(tmp_path: Path, cap
         def get_download(self, download_id: int):
             return self.tasks.get(download_id)
 
-    monkeypatch.setattr("music_fetch.cli.main.DownloadManager", FakeDownloadManager)
+    monkeypatch.setattr("magic_fetch.cli.main.DownloadManager", FakeDownloadManager)
     code = main(["--data-dir", str(tmp_path), "search", "晴天", "--download", "1"])
     captured = capsys.readouterr()
     assert code == 0
@@ -134,7 +134,7 @@ def test_search_download_same_process_persists_and_downloads(tmp_path: Path, cap
 def test_search_returns_nonzero_when_empty(tmp_path: Path, capsys, monkeypatch) -> None:
     registry = SourceRegistry()
     registry.register(FakeSource("fake", "Fake", tracks=[]))
-    monkeypatch.setattr("music_fetch.cli.main.create_default_registry", lambda: registry)
+    monkeypatch.setattr("magic_fetch.cli.main.create_default_registry", lambda: registry)
     code = main(["--data-dir", str(tmp_path), "search", "nothing"])
     assert code == 1
     assert "没有找到结果" in capsys.readouterr().out
@@ -152,8 +152,8 @@ def test_parser_accepts_video_subcommand() -> None:
 
 
 def test_video_command_waits_for_export_and_prints_path(tmp_path: Path, capsys, monkeypatch) -> None:
-    from music_fetch.service.schemas import VideoExportDTO
-    from music_fetch.video.models import VideoRef
+    from magic_fetch.service.schemas import VideoExportDTO
+    from magic_fetch.video.models import VideoRef
 
     class FakeManager:
         instances: list["FakeManager"] = []
@@ -220,11 +220,11 @@ def test_video_command_waits_for_export_and_prints_path(tmp_path: Path, capsys, 
         async def aclose(self) -> None:
             self.closed = True
 
-    monkeypatch.setattr("music_fetch.cli.main.VideoExportManager", FakeManager)
-    monkeypatch.setattr("music_fetch.cli.main.VideoUrlNormalizer", FakeNormalizer)
-    monkeypatch.setattr("music_fetch.cli.main.YtDlpVideoResolver", lambda: object())
-    monkeypatch.setattr("music_fetch.cli.main.SystemMediaToolchain", lambda: object())
-    monkeypatch.setattr("music_fetch.cli.main.MediaStreamDownloader", lambda: object())
+    monkeypatch.setattr("magic_fetch.cli.main.VideoExportManager", FakeManager)
+    monkeypatch.setattr("magic_fetch.cli.main.VideoUrlNormalizer", FakeNormalizer)
+    monkeypatch.setattr("magic_fetch.cli.main.YtDlpVideoResolver", lambda: object())
+    monkeypatch.setattr("magic_fetch.cli.main.SystemMediaToolchain", lambda: object())
+    monkeypatch.setattr("magic_fetch.cli.main.MediaStreamDownloader", lambda: object())
 
     code = main(["--data-dir", str(tmp_path), "video", "BV1h7C1z6E3c"])
     output = capsys.readouterr().out
@@ -237,11 +237,11 @@ def test_video_command_waits_for_export_and_prints_path(tmp_path: Path, capsys, 
 
 
 def _patch_video_command(monkeypatch, normalizer_cls, manager_cls) -> None:
-    monkeypatch.setattr("music_fetch.cli.main.VideoExportManager", manager_cls)
-    monkeypatch.setattr("music_fetch.cli.main.VideoUrlNormalizer", normalizer_cls)
-    monkeypatch.setattr("music_fetch.cli.main.YtDlpVideoResolver", lambda: object())
-    monkeypatch.setattr("music_fetch.cli.main.SystemMediaToolchain", lambda: object())
-    monkeypatch.setattr("music_fetch.cli.main.MediaStreamDownloader", lambda: object())
+    monkeypatch.setattr("magic_fetch.cli.main.VideoExportManager", manager_cls)
+    monkeypatch.setattr("magic_fetch.cli.main.VideoUrlNormalizer", normalizer_cls)
+    monkeypatch.setattr("magic_fetch.cli.main.YtDlpVideoResolver", lambda: object())
+    monkeypatch.setattr("magic_fetch.cli.main.SystemMediaToolchain", lambda: object())
+    monkeypatch.setattr("magic_fetch.cli.main.MediaStreamDownloader", lambda: object())
 
 
 def _make_normalizer(target):
@@ -259,8 +259,8 @@ def _make_normalizer(target):
 
 
 def test_video_command_mp4_explicit_page_uses_single_export(tmp_path: Path, capsys, monkeypatch) -> None:
-    from music_fetch.service.schemas import VideoExportDTO
-    from music_fetch.video.models import VideoRef
+    from magic_fetch.service.schemas import VideoExportDTO
+    from magic_fetch.video.models import VideoRef
 
     class FakeManager:
         instances: list["FakeManager"] = []
@@ -318,9 +318,9 @@ def test_video_command_mp4_explicit_page_uses_single_export(tmp_path: Path, caps
 def test_video_command_mp4_falls_back_to_single_when_not_playlist(
     tmp_path: Path, capsys, monkeypatch
 ) -> None:
-    from music_fetch.service.errors import ApiError
-    from music_fetch.service.schemas import VideoExportDTO
-    from music_fetch.video.models import VideoRef
+    from magic_fetch.service.errors import ApiError
+    from magic_fetch.service.schemas import VideoExportDTO
+    from magic_fetch.video.models import VideoRef
 
     class FakeManager:
         instances: list["FakeManager"] = []
@@ -377,8 +377,8 @@ def test_video_command_mp4_falls_back_to_single_when_not_playlist(
 def test_video_command_mp4_batch_prints_progress_and_summary(
     tmp_path: Path, capsys, monkeypatch
 ) -> None:
-    from music_fetch.service.schemas import VideoExportDTO
-    from music_fetch.video.models import VideoRef
+    from magic_fetch.service.schemas import VideoExportDTO
+    from magic_fetch.video.models import VideoRef
 
     class FakeManager:
         instances: list["FakeManager"] = []
@@ -442,7 +442,7 @@ def test_video_command_mp4_batch_prints_progress_and_summary(
 
 
 def test_video_command_m4a_rejects_collection_link(tmp_path: Path, capsys, monkeypatch) -> None:
-    from music_fetch.video.models import CollectionRef
+    from magic_fetch.video.models import CollectionRef
 
     class FakeManager:
         def __init__(self, *args, **kwargs) -> None:

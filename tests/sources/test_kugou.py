@@ -1,12 +1,12 @@
 import httpx
 import pytest
 
-from music_fetch.domain.errors import (
+from magic_fetch.domain.errors import (
     SourceParseError,
     TrackNotDownloadableError,
     TrackNotPlayableError,
 )
-from music_fetch.sources.kugou import KugouSource
+from magic_fetch.sources.kugou import KugouSource
 
 KUGOU_RESPONSE = {
     "status": 1,
@@ -72,7 +72,7 @@ async def test_search_maps_metadata_and_marks_unavailable() -> None:
 
 
 async def test_resolve_always_raises_with_reason() -> None:
-    from music_fetch.domain.models import Track
+    from magic_fetch.domain.models import Track
 
     source = make_source(lambda request: httpx.Response(500))
     track = Track(

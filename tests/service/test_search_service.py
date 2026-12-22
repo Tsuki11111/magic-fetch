@@ -1,9 +1,9 @@
 from pathlib import Path
 
-from music_fetch.domain.errors import SourceTimeoutError
-from music_fetch.library.repository import Repository
-from music_fetch.service.search_service import SearchService
-from music_fetch.sources.registry import SourceRegistry
+from magic_fetch.domain.errors import SourceTimeoutError
+from magic_fetch.library.repository import Repository
+from magic_fetch.service.search_service import SearchService
+from magic_fetch.sources.registry import SourceRegistry
 from tests.helpers import FakeSource, make_track
 
 

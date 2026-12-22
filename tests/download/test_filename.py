@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from music_fetch.download.filename import (
+from magic_fetch.download.filename import (
     build_filename,
     ensure_within_directory,
     sanitize_extension,

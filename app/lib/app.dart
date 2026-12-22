@@ -18,8 +18,8 @@ import 'features/video/video_controller.dart';
 import 'features/video/video_page.dart';
 import 'theme/app_theme.dart';
 
-class MusicFetchApp extends StatelessWidget {
-  const MusicFetchApp({super.key});
+class MagicFetchApp extends StatelessWidget {
+  const MagicFetchApp({super.key});
 
   @override
   Widget build(BuildContext context) {

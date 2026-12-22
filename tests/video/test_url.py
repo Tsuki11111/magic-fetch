@@ -1,9 +1,9 @@
 import httpx
 import pytest
 
-from music_fetch.domain.errors import VideoUrlError
-from music_fetch.video.models import CollectionRef
-from music_fetch.video.url import VideoUrlNormalizer, parse_target, parse_video_page
+from magic_fetch.domain.errors import VideoUrlError
+from magic_fetch.video.models import CollectionRef
+from magic_fetch.video.url import VideoUrlNormalizer, parse_target, parse_video_page
 
 
 def test_parse_bv_av_and_full_urls_with_page() -> None:

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:music_fetch_app/core/models.dart';
+import 'package:magic_fetch_app/core/models.dart';
 
 void main() {
   test('TrackDto.fromJson 解析全部字段并支持缺失字段默认值', () {

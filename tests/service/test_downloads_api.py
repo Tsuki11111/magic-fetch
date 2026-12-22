@@ -5,18 +5,18 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from music_fetch.config import AppConfig
-from music_fetch.download.manager import DownloadManager
-from music_fetch.library.repository import Repository
-from music_fetch.service.app import create_app
-from music_fetch.service.pending_tracks import PendingTrackStore
-from music_fetch.sources.registry import SourceRegistry
-from music_fetch.streaming.proxy import StreamProxy
+from magic_fetch.config import AppConfig
+from magic_fetch.download.manager import DownloadManager
+from magic_fetch.library.repository import Repository
+from magic_fetch.service.app import create_app
+from magic_fetch.service.pending_tracks import PendingTrackStore
+from magic_fetch.sources.registry import SourceRegistry
+from magic_fetch.streaming.proxy import StreamProxy
 from tests.helpers import FakeSource, make_track
 from tests.http_helpers import make_response
 
 TOKEN = "test-token"
-HEADERS = {"X-Music-Fetch-Token": TOKEN}
+HEADERS = {"X-Magic-Fetch-Token": TOKEN}
 
 
 def build_client(tmp_path: Path, sources, stream_handler=None, download_handler=None) -> TestClient:

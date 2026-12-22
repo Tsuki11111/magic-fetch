@@ -1,13 +1,13 @@
 import httpx
 import pytest
 
-from music_fetch.domain.errors import (
+from magic_fetch.domain.errors import (
     SourceParseError,
     TrackNotDownloadableError,
     TrackNotPlayableError,
 )
-from music_fetch.domain.models import Track
-from music_fetch.sources.netease import NeteaseSource
+from magic_fetch.domain.models import Track
+from magic_fetch.sources.netease import NeteaseSource
 
 NETEASE_RESPONSE = {
     "code": 200,

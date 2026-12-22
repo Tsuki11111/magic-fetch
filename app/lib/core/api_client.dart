@@ -28,7 +28,7 @@ class ApiClient {
     this.timeout = const Duration(seconds: 15),
   }) : _http = httpClient ?? http.Client();
 
-  static const String tokenHeader = 'X-Music-Fetch-Token';
+  static const String tokenHeader = 'X-Magic-Fetch-Token';
 
   final String baseUrl;
   final String token;

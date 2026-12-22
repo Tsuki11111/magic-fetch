@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:music_fetch_app/core/audio_backend.dart';
-import 'package:music_fetch_app/core/folder_opener.dart';
-import 'package:music_fetch_app/core/local_music_scanner.dart';
+import 'package:magic_fetch_app/core/audio_backend.dart';
+import 'package:magic_fetch_app/core/folder_opener.dart';
+import 'package:magic_fetch_app/core/local_music_scanner.dart';
 
 class FakeAudioBackend implements AudioBackend {
   final StreamController<void> _complete = StreamController<void>.broadcast();

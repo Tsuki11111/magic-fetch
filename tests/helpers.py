@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import asyncio
 
-from music_fetch.domain.errors import TrackNotDownloadableError, TrackNotPlayableError
-from music_fetch.domain.models import DownloadInfo, StreamInfo, Track
-from music_fetch.domain.source import MusicSource
+from magic_fetch.domain.errors import TrackNotDownloadableError, TrackNotPlayableError
+from magic_fetch.domain.models import DownloadInfo, StreamInfo, Track
+from magic_fetch.domain.source import MusicSource
 
 
 class FakeSource(MusicSource):

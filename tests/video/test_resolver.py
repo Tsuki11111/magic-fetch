@@ -2,14 +2,14 @@ from typing import Any
 
 import pytest
 
-from music_fetch.domain.errors import VideoUnavailableError, VideoUrlError
-from music_fetch.video.models import ResolvedPlaylist, ResolvedVideo
-from music_fetch.video.resolver import (
+from magic_fetch.domain.errors import VideoUnavailableError, VideoUrlError
+from magic_fetch.video.models import ResolvedPlaylist, ResolvedVideo
+from magic_fetch.video.resolver import (
     YtDlpVideoResolver,
     build_playlist_options,
     build_ytdlp_options,
 )
-from music_fetch.video.url import parse_target, parse_video_page
+from magic_fetch.video.url import parse_target, parse_video_page
 
 
 def make_entry(**overrides: Any) -> dict[str, Any]:

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:music_fetch_app/features/library/library_page.dart';
+import 'package:magic_fetch_app/features/library/library_page.dart';
 
 import '../helpers/fakes.dart';
 import '../helpers/test_app.dart';

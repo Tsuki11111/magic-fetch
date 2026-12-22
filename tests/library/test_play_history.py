@@ -1,8 +1,8 @@
 import sqlite3
 from pathlib import Path
 
-from music_fetch.domain.models import Track
-from music_fetch.library.repository import Repository
+from magic_fetch.domain.models import Track
+from magic_fetch.library.repository import Repository
 
 PENDING_ID = -(1 << 52) - 1
 

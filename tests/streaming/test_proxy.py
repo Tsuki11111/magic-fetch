@@ -3,12 +3,12 @@ from pathlib import Path
 import httpx
 import pytest
 
-from music_fetch.config import AppConfig
-from music_fetch.domain.models import StreamInfo, Track
-from music_fetch.library.repository import Repository
-from music_fetch.service.errors import ApiError
-from music_fetch.sources.registry import SourceRegistry
-from music_fetch.streaming.proxy import StreamProxy
+from magic_fetch.config import AppConfig
+from magic_fetch.domain.models import StreamInfo, Track
+from magic_fetch.library.repository import Repository
+from magic_fetch.service.errors import ApiError
+from magic_fetch.sources.registry import SourceRegistry
+from magic_fetch.streaming.proxy import StreamProxy
 from tests.helpers import FakeSource, make_track
 from tests.http_helpers import make_response
 

@@ -1,9 +1,9 @@
 import httpx
 import pytest
 
-from music_fetch.domain.errors import SourceParseError, TrackNotPlayableError
-from music_fetch.domain.models import Track
-from music_fetch.sources.ccmixter import CcMixterSource
+from magic_fetch.domain.errors import SourceParseError, TrackNotPlayableError
+from magic_fetch.domain.models import Track
+from magic_fetch.sources.ccmixter import CcMixterSource
 
 CCMIXTER_RESPONSE = [
     {

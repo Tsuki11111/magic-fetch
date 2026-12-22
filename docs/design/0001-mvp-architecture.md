@@ -10,18 +10,18 @@
 ┌────────────────────────── Flutter Windows 应用 ──────────────────────────┐
 │  搜索页   曲库页   设置页         PlayerBar (audioplayers)                │
 │  SearchController / LibraryController / DownloadController / PlayerController (provider) │
-│  ApiClient (http + X-Music-Fetch-Token)      SidecarManager (dart:io Process) │
+│  ApiClient (http + X-Magic-Fetch-Token)      SidecarManager (dart:io Process) │
 └───────────────┬───────────────────────────────────────────┬──────────────┘
                 │ HTTP 127.0.0.1:<port>  /api/*              │ 选空闲端口/拉起/健康检查/退出清理
                 ▼                                           ▼
-┌──────────────────────── Python Sidecar: music-fetch-server ──────────────┐
+┌──────────────────────── Python Sidecar: magic-fetch-server ──────────────┐
 │ 接口层：FastAPI 路由（鉴权、DTO、统一错误）                                 │
 │ 服务层：SearchService / LibraryService / DownloadManager / StreamProxy     │
 │ 领域层：Track / StreamInfo / DownloadInfo / MusicSource(ABC) / SourceError  │
 │ 适配器：Audius、CcMixter、Netease、QQMusic、Kugou、Kuwo、Migu（+ 插件 P1）   │
 │ 基础设施：SQLite Repository（WAL、迁移）  HttpSource（限速/重试/超时）       │
 └──────────────────────────────────────────────────────────────────────────┘
-数据：%LOCALAPPDATA%\music-fetch\music.db、downloads\、logs\
+数据：%LOCALAPPDATA%\magic-fetch\music.db、downloads\、logs\
 ```
 
 **依赖方向**：UI → ApiClient → HTTP；路由 → 服务层 → 领域抽象 + Repository；适配器 → 领域模型 + `HttpSource`。服务层只依赖 `MusicSource` 抽象，通过注册表取得适配器，不 import 任何具体适配器内部实现。
@@ -30,22 +30,22 @@
 
 | 项 | 约定 |
 | --- | --- |
-| sidecar 路径 | 发布版：`<Flutter 可执行文件目录>/sidecar/music-fetch-server.exe`；开发版可用环境变量 `MUSIC_FETCH_SIDECAR_CMD` 指定（如 `python -m music_fetch serve`） |
+| sidecar 路径 | 发布版：`<Flutter 可执行文件目录>/sidecar/magic-fetch-server.exe`；开发版可用环境变量 `MAGIC_FETCH_SIDECAR_CMD` 指定（如 `python -m magic_fetch serve`） |
 | 启动参数 | Flutter 先探测一个本地空闲端口，再以 `serve --host 127.0.0.1 --port <port> --data-dir <dir> --parent-pid <flutter pid>` 启动 |
-| 环境变量 | `MUSIC_FETCH_TOKEN`（Flutter 生成 32 位随机十六进制，所有请求校验） |
+| 环境变量 | `MAGIC_FETCH_TOKEN`（Flutter 生成 32 位随机十六进制，所有请求校验） |
 | 就绪判定 | 不依赖 stdout：Flutter 轮询 `GET /api/health`，≤15s 内成功即就绪；超时展示 `logs/sidecar.log` 尾部与“重试/重启”按钮 |
 | 端口冲突 | 启动前探测端口；若 sidecar 绑定失败（退出码非 0），Flutter 换端口重试，最多 3 次 |
 | 健康检查 | Flutter 每 5s 请求 `/api/health`；连续 3 次失败 → 断开状态，支持手动重启；自动重启最多 3 次 |
 | 孤儿进程防护 | sidecar 后台线程每 2s 检查 `--parent-pid` 是否存活（Windows 用 `ctypes` `OpenProcess(SYNCHRONIZE)` + `WaitForSingleObject`，**不可用 `os.kill(pid, 0)`**，它在 Windows 会终止目标进程）；父进程消失即 `os._exit(0)`。Flutter 退出时先 `Process.kill()` |
 | 日志 | sidecar 日志写 `<data_dir>/logs/sidecar.log`（简单按大小滚动）；开发模式同时输出终端 |
-| 安全 | 只绑定 `127.0.0.1`；所有 `/api/*` 校验 token：默认请求头 `X-Music-Fetch-Token`，仅 `/api/stream/{id}` 额外接受 `?token=`（音频引擎无法加自定义头）；不加 CORS 中间件；下游请求只允许 `http/https` |
-| 单实例 | Windows runner 在创建窗口前获取命名互斥量 `Local\MusicFetchApp_SingleInstance`；已存在实例时用 `FindWindowW`（类 `FLUTTER_RUNNER_WIN32_WINDOW` + 标题 `music_fetch_app`）恢复/激活已有窗口并退出，不启动 Flutter 引擎与 sidecar |
+| 安全 | 只绑定 `127.0.0.1`；所有 `/api/*` 校验 token：默认请求头 `X-Magic-Fetch-Token`，仅 `/api/stream/{id}` 额外接受 `?token=`（音频引擎无法加自定义头）；不加 CORS 中间件；下游请求只允许 `http/https` |
+| 单实例 | Windows runner 在创建窗口前获取命名互斥量 `Local\MagicFetchApp_SingleInstance`；已存在实例时用 `FindWindowW`（类 `FLUTTER_RUNNER_WIN32_WINDOW` + 标题 `magic-fetch`）恢复/激活已有窗口并退出，不启动 Flutter 引擎与 sidecar |
 
 ## 3. 数据目录与 SQLite
 
-- 数据目录默认 `%LOCALAPPDATA%\music-fetch`（开发/测试用 `MUSIC_FETCH_DATA_DIR` 覆盖）；结构：`music.db`、`downloads/`、`logs/`。
+- 数据目录默认 `%LOCALAPPDATA%\magic-fetch`（开发/测试用 `MAGIC_FETCH_DATA_DIR` 覆盖）；结构：`music.db`、`downloads/`、`logs/`。
 - 连接设置：`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;`
-- 迁移：SQL 文件放 `music_fetch/library/migrations/0001_init.sql`，`schema_migrations(version, applied_at)` 记录，按序在事务内执行，幂等；测试库独立（`tmp_path`）。
+- 迁移：SQL 文件放 `magic_fetch/library/migrations/0001_init.sql`，`schema_migrations(version, applied_at)` 记录，按序在事务内执行，幂等；测试库独立（`tmp_path`）。
 - 表结构（迁移 0001）：
 
 ```sql
@@ -161,7 +161,7 @@ class MusicSource(ABC):
 
 | source | 搜索入口（实测） | playable / downloadable 判定（实测） | 播放/下载地址解析（实测） | 风险备注 |
 | --- | --- | --- | --- | --- |
-| `audius`（公开授权） | `GET https://api.audius.co/v1/tracks/search?query=&limit=&app_name=music-fetch` | `playable=is_streamable and not is_stream_gated`；`downloadable=playable and is_downloadable and not is_download_gated` | `GET .../v1/tracks/{id}/stream?app_name=music-fetch`（302 → CDN，`audio/mpeg`） | 无需 key；免费曲目 |
+| `audius`（公开授权） | `GET https://api.audius.co/v1/tracks/search?query=&limit=&app_name=magic-fetch` | `playable=is_streamable and not is_stream_gated`；`downloadable=playable and is_downloadable and not is_download_gated` | `GET .../v1/tracks/{id}/stream?app_name=magic-fetch`（302 → CDN，`audio/mpeg`） | 无需 key；免费曲目 |
 | `ccmixter`（公开授权） | `GET https://ccmixter.org/api/query?f=json&limit=&search=` | 存在 CC 授权音频文件即可播；`downloadable=true` | `files[].download_url` 直链（须带浏览器 UA + `Referer: https://ccmixter.org/`，否则 403）；记录 `license_name/license_url` | CC BY-NC 等授权须保留展示；CDN 速度较慢（实测约 13KB/s） |
 | `netease` | `GET https://music.163.com/api/search/get/web?s=&type=1&limit=&offset=0`（UA + `Referer: https://music.163.com/`） | `fee ∈ {0, 8}` 视为免费可播可下（实测 outer/url 返回 `audio/mpeg`）；`fee ∈ {1, 4}` 或缺失一律不可用，原因「VIP/付费内容暂不支持试听与下载」 | `GET https://music.163.com/song/media/outer/url?id={id}.mp3`（302 → CDN，带 Referer） | fee=1 时 outer/url 跳 404 HTML，不尝试绕过；搜索接口不返回封面 |
 | `qqmusic` | `GET https://c.y.qq.com/soso/fcgi-bin/client_search_cp?w=&format=json&p=1&n=`（`Referer: https://y.qq.com/`） | `pay.payplay == 0` 视为免费可播可下；否则不可用并标原因 | `GET https://u.y.qq.com/cgi-bin/musicu.fcg?data=...`（`vkey.GetVkeyServer` / `CgiGetVkey`，guid `1000000000`，uin `0`）；`purl` 为空 → `TrackNotPlayableError`；URL = `sip[0] + purl`，m4a 实测 206 `audio/mp4`；`expires_at` 取 20 分钟后 | 免费曲目范围有限（热门曲多为 payplay=1）；vkey 有时效，靠流代理解析缓存+过期重试 |
@@ -171,7 +171,7 @@ class MusicSource(ABC):
 
 ## 5. HTTP API 契约（本地 sidecar，前缀 `/api`）
 
-- 通用：JSON；鉴权头 `X-Music-Fetch-Token`（`/api/stream/{id}` 另支持 `?token=`）；错误统一 `{"error": {"code": "...", "message": "中文可读"}}`；FastAPI 自动生成 `/openapi.json`，导入 Apifox 维护接口用例。
+- 通用：JSON；鉴权头 `X-Magic-Fetch-Token`（`/api/stream/{id}` 另支持 `?token=`）；错误统一 `{"error": {"code": "...", "message": "中文可读"}}`；FastAPI 自动生成 `/openapi.json`，导入 Apifox 维护接口用例。
 - `GET /api/health` → `{"status":"ok","version":"...","data_dir":"..."}`（就绪探测也可不带 token 仅限 health；其余一律校验）。
 - `GET /api/sources` → `[{name, display_name, is_public_licensed, enabled, last_error?}]`；`PATCH /api/sources/{name}` body `{"enabled": bool}`。
 - `GET /api/search?q=&limit=20&sources=a,b` → `{"items":[TrackDTO], "failures":[{"source","message"}]}`；搜索同时 upsert 入 `tracks`。
@@ -242,10 +242,10 @@ lib/
 
 ## 8. 打包与交付
 
-1. `pyinstaller packaging/server.spec`：`--onedir --windowed --name music-fetch-server`，收集 uvicorn 隐式导入，产物 `dist/music-fetch-server/`。
+1. `pyinstaller packaging/server.spec`：`--onedir --windowed --name magic-fetch-server`，收集 uvicorn 隐式导入，产物 `dist/magic-fetch-server/`。
 2. `flutter build windows --release` 产物在 `build/windows/x64/runner/Release/`。
-3. 构建脚本 `scripts/build_windows.ps1` 把 `dist/music-fetch-server/` 复制为 `Release/sidecar/`，压缩为绿色包；安装器（Inno Setup）作为可选步骤。
-4. 用户侧：解压/安装后双击 Flutter exe；数据写入 `%LOCALAPPDATA%\music-fetch`，应用目录可只读。
+3. 构建脚本 `scripts/build_windows.ps1` 把 `dist/magic-fetch-server/` 复制为 `Release/sidecar/`，压缩为绿色包；安装器（Inno Setup）作为可选步骤。
+4. 用户侧：解压/安装后双击 Flutter exe；数据写入 `%LOCALAPPDATA%\magic-fetch`，应用目录可只读。
 5. 体积目标 ≤150MB（Flutter release + sidecar onedir）；实测后回写。
 
 ## 9. 异常与边界清单

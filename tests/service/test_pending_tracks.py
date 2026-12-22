@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from music_fetch.library.repository import Repository
-from music_fetch.service.pending_tracks import PENDING_ID_BASE, PendingTrackStore
+from magic_fetch.library.repository import Repository
+from magic_fetch.service.pending_tracks import PENDING_ID_BASE, PendingTrackStore
 from tests.helpers import make_track
 
 

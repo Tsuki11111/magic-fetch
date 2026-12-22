@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:music_fetch_app/core/local_music_scanner.dart';
+import 'package:magic_fetch_app/core/local_music_scanner.dart';
 
 void main() {
   test('parseLocalMusicName 解析“歌手 - 歌名 [来源]”命名', () {

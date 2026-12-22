@@ -6,19 +6,19 @@ from pathlib import Path
 import httpx
 import pytest
 
-from music_fetch.config import AppConfig
-from music_fetch.domain.errors import MediaToolError, VideoUnavailableError
-from music_fetch.library.repository import Repository
-from music_fetch.service.errors import ApiError
-from music_fetch.video.downloader import MediaStreamDownloader
-from music_fetch.video.manager import VideoExportManager
-from music_fetch.video.models import (
+from magic_fetch.config import AppConfig
+from magic_fetch.domain.errors import MediaToolError, VideoUnavailableError
+from magic_fetch.library.repository import Repository
+from magic_fetch.service.errors import ApiError
+from magic_fetch.video.downloader import MediaStreamDownloader
+from magic_fetch.video.manager import VideoExportManager
+from magic_fetch.video.models import (
     BiliAudioStream,
     PlaylistEntry,
     ResolvedPlaylist,
     ResolvedVideo,
 )
-from music_fetch.video.url import VideoUrlNormalizer
+from magic_fetch.video.url import VideoUrlNormalizer
 from tests.video.fakes import (
     AUDIO_BYTES,
     AUDIO_URL,

@@ -45,7 +45,7 @@ VideoExportManager（单工作协程串行队列）
   POST /api/video/exports/batch/{batch_id}/cancel → 取消该批次所有未完成任务
 ```
 
-## 3. 领域模型与链接解析（`music_fetch/video/`）
+## 3. 领域模型与链接解析（`magic_fetch/video/`）
 
 ### 3.1 `models.py`
 
@@ -83,7 +83,7 @@ VideoExportManager（单工作协程串行队列）
 
 ## 4. 数据库迁移 0003 与 Repository
 
-`music_fetch/library/migrations/0003_video_mp4_exports.sql`（由现有迁移器按序执行；历史行自动 `format='m4a'`）：
+`magic_fetch/library/migrations/0003_video_mp4_exports.sql`（由现有迁移器按序执行；历史行自动 `format='m4a'`）：
 
 ```sql
 -- 0003 B 站视频 MP4 导出与多 P/合集批量
@@ -139,7 +139,7 @@ Repository 方法变更：
 
 ## 6. 导出流水线与管理器（`pipelines.py` + `manager.py`）
 
-新增 `music_fetch/video/pipelines.py`，把「选定流 → 下载 → 封装/合并 → 校验」封装为两个策略类，管理器只负责队列、状态、复用、进度字典、取消事件、DB 更新、重试与清理：
+新增 `magic_fetch/video/pipelines.py`，把「选定流 → 下载 → 封装/合并 → 校验」封装为两个策略类，管理器只负责队列、状态、复用、进度字典、取消事件、DB 更新、重试与清理：
 
 ```python
 @dataclass(frozen=True)
@@ -178,7 +178,7 @@ class ExportPipeline(ABC):
   - `retry`/`cancel`/`delete_file`/`get_export`/`list_exports` 不变；`_to_dto` 补充新字段。
 - 配置接线：`app.py` 构造 `VideoExportManager` 时下载器改为 `MediaStreamDownloader`（构造签名不变，测试注入点不变）；CLI 同步。
 
-## 7. HTTP API（前缀 `/api`，除 `/health` 外均校验 `X-Music-Fetch-Token`）
+## 7. HTTP API（前缀 `/api`，除 `/health` 外均校验 `X-Magic-Fetch-Token`）
 
 | 方法与路径 | 请求 | 响应 | 说明 |
 | --- | --- | --- | --- |
@@ -214,7 +214,7 @@ DTO 扩展（`service/schemas.py`）：
 
 ## 8. CLI
 
-- `music-fetch video <url> [--format m4a|mp4]`（默认 `m4a`，保持旧行为）。
+- `magic-fetch video <url> [--format m4a|mp4]`（默认 `m4a`，保持旧行为）。
 - `--format m4a`：现有单条流程（多 P 无 `?p=` 仍导出 P1；合集链接报错提示使用 `--format mp4`）。
 - `--format mp4`：`normalize` + `resolve_target`：
   - 单条 → 创建单条任务；
@@ -253,7 +253,7 @@ DTO 扩展（`service/schemas.py`）：
   - `test_video_api.py`：resolve 三种 kind、DTO 新字段、单条创建 format 默认/指定/非法、batch 创建/取消/错误码、旧接口兼容。
   - `test_cli.py`：`--format` 解析、mp4 批量输出（假 manager 或 fake 上游）。
 - **Flutter 测试**：models 解析新字段；api_client 请求体/路径；video_controller `export(format:)`、`exportBatch`、`cancelBatch`；video_page 单条画质 chip 与两个导出按钮、多 P/合集卡片按钮、批次条与取消整批、导出记录格式/清晰度标签、mp4 状态文案。
-- **真实网络 E2E（实现完成后）**：`music-fetch video BV1h7C1z6E3c --format mp4` 导出公开视频 → ffprobe 确认仅一条 H.264 视频流 + 一条 AAC 音轨、时长约 57.887s；多 P/合集解析预览；API 走 resolve → 单条 mp4 → done；打包后冻结 sidecar 冒烟。
+- **真实网络 E2E（实现完成后）**：`magic-fetch video BV1h7C1z6E3c --format mp4` 导出公开视频 → ffprobe 确认仅一条 H.264 视频流 + 一条 AAC 音轨、时长约 57.887s；多 P/合集解析预览；API 走 resolve → 单条 mp4 → done；打包后冻结 sidecar 冒烟。
 
 ## 11. 验收对照（AC-12）与风险
 

@@ -1,4 +1,4 @@
-from music_fetch.domain.models import DownloadInfo, DownloadStatus, StreamInfo, Track
+from magic_fetch.domain.models import DownloadInfo, DownloadStatus, StreamInfo, Track
 
 
 def test_track_defaults() -> None:

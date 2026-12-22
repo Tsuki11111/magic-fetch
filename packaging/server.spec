@@ -18,13 +18,13 @@ hiddenimports = collect_submodules("uvicorn") + collect_submodules("yt_dlp") + [
 ]
 
 a = Analysis(
-    [os.path.join(ROOT, "music_fetch", "__main__.py")],
+    [os.path.join(ROOT, "magic_fetch", "__main__.py")],
     pathex=[ROOT],
     binaries=[],
     datas=[
         (
-            os.path.join(ROOT, "music_fetch", "library", "migrations"),
-            os.path.join("music_fetch", "library", "migrations"),
+            os.path.join(ROOT, "magic_fetch", "library", "migrations"),
+            os.path.join("magic_fetch", "library", "migrations"),
         )
     ],
     hiddenimports=hiddenimports,

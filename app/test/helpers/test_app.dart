@@ -4,11 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:music_fetch_app/core/api_client.dart';
-import 'package:music_fetch_app/core/app_controller.dart';
-import 'package:music_fetch_app/core/folder_opener.dart';
-import 'package:music_fetch_app/core/local_music_scanner.dart';
-import 'package:music_fetch_app/theme/app_theme.dart';
+import 'package:magic_fetch_app/core/api_client.dart';
+import 'package:magic_fetch_app/core/app_controller.dart';
+import 'package:magic_fetch_app/core/folder_opener.dart';
+import 'package:magic_fetch_app/core/local_music_scanner.dart';
+import 'package:magic_fetch_app/theme/app_theme.dart';
 import 'package:provider/provider.dart';
 
 import 'fakes.dart';

@@ -1,23 +1,24 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:music_fetch_app/core/sidecar_manager.dart';
+import 'package:magic_fetch_app/core/sidecar_manager.dart';
 
 void main() {
   test('splitCommandLine 支持带引号的路径', () {
     expect(
-      splitCommandLine('"C:/Program Files/Python/python.exe" -m music_fetch serve'),
-      ['C:/Program Files/Python/python.exe', '-m', 'music_fetch', 'serve'],
+      splitCommandLine('"C:/Program Files/Python/python.exe" -m magic_fetch serve'),
+      ['C:/Program Files/Python/python.exe', '-m', 'magic_fetch', 'serve'],
     );
     expect(
-      splitCommandLine('python -m music_fetch serve'),
-      ['python', '-m', 'music_fetch', 'serve'],
+      splitCommandLine('python -m magic_fetch serve'),
+      ['python', '-m', 'magic_fetch', 'serve'],
     );
     expect(splitCommandLine('   '), isEmpty);
   });
 
   test('找不到内置 sidecar 可执行文件时给出可读错误', () async {
-    final devCommand = Platform.environment['MUSIC_FETCH_SIDECAR_CMD'];
+    final devCommand = Platform.environment['MAGIC_FETCH_SIDECAR_CMD'] ??
+        Platform.environment['MUSIC_FETCH_SIDECAR_CMD'];
     if (devCommand != null && devCommand.isNotEmpty) {
       return;
     }

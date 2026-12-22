@@ -1,13 +1,13 @@
 import httpx
 import pytest
 
-from music_fetch.domain.errors import (
+from magic_fetch.domain.errors import (
     SourceParseError,
     TrackNotDownloadableError,
     TrackNotPlayableError,
 )
-from music_fetch.domain.models import Track
-from music_fetch.sources.kuwo import KuwoSource
+from magic_fetch.domain.models import Track
+from magic_fetch.sources.kuwo import KuwoSource
 
 # 酷我搜索接口返回单引号包裹的类 JSON 文本
 KUWO_SEARCH_TEXT = """{'TOTAL': '2', 'abslist': [

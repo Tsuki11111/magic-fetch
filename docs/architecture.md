@@ -4,7 +4,7 @@
 
 ## 模块与职责
 
-### Python 端（`music_fetch/`）
+### Python 端（`magic_fetch/`）
 
 | 模块 | 职责 |
 | --- | --- |

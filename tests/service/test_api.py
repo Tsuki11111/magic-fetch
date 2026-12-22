@@ -3,14 +3,14 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from music_fetch.config import AppConfig
-from music_fetch.domain.errors import SourceTimeoutError
-from music_fetch.sources.registry import SourceRegistry
-from music_fetch.service.app import create_app
+from magic_fetch.config import AppConfig
+from magic_fetch.domain.errors import SourceTimeoutError
+from magic_fetch.sources.registry import SourceRegistry
+from magic_fetch.service.app import create_app
 from tests.helpers import FakeSource, make_track
 
 TOKEN = "test-token"
-HEADERS = {"X-Music-Fetch-Token": TOKEN}
+HEADERS = {"X-Magic-Fetch-Token": TOKEN}
 
 
 @pytest.fixture
@@ -39,7 +39,7 @@ def test_other_endpoints_require_token(client_factory) -> None:
     with client_factory([]) as client:
         assert client.get("/api/sources").status_code == 401
         assert client.get("/api/sources").json()["error"]["code"] == "UNAUTHORIZED"
-        assert client.get("/api/sources", headers={"X-Music-Fetch-Token": "wrong"}).status_code == 401
+        assert client.get("/api/sources", headers={"X-Magic-Fetch-Token": "wrong"}).status_code == 401
         assert client.get("/api/sources", headers=HEADERS).status_code == 200
 
 

@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:music_fetch_app/core/app_controller.dart';
-import 'package:music_fetch_app/core/models.dart';
-import 'package:music_fetch_app/features/search/search_controller.dart';
+import 'package:magic_fetch_app/core/app_controller.dart';
+import 'package:magic_fetch_app/core/models.dart';
+import 'package:magic_fetch_app/features/search/search_controller.dart';
 
 import '../helpers/fakes.dart';
 import '../helpers/test_app.dart';

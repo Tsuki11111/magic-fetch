@@ -95,17 +95,18 @@ void _copyDirectorySync(Directory source, Directory destination) {
 }
 
 String? _envDataDir() {
-  final value = Platform.environment['MUSIC_FETCH_DATA_DIR'];
+  final value = Platform.environment['MAGIC_FETCH_DATA_DIR'] ??
+      Platform.environment['MUSIC_FETCH_DATA_DIR'];
   return (value != null && value.isNotEmpty) ? value : null;
 }
 
-/// 数据目录：显式参数 > 环境变量 MUSIC_FETCH_DATA_DIR > 默认目录（magic-fetch）。
+/// 数据目录：显式参数 > 环境变量 MAGIC_FETCH_DATA_DIR > 默认目录（magic-fetch）。
 String _initialDataDir(String? explicit) {
   if (explicit != null && explicit.isNotEmpty) return explicit;
   return _envDataDir() ?? defaultDataDir();
 }
 
-/// 仅当既未传 dataDir 也未设置 MUSIC_FETCH_DATA_DIR 时，才在启动阶段迁移旧目录。
+/// 仅当既未传 dataDir 也未设置 MAGIC_FETCH_DATA_DIR 时，才在启动阶段迁移旧目录。
 bool _usesDefaultDataDir(String? explicit) =>
     (explicit == null || explicit.isEmpty) && _envDataDir() == null;
 
@@ -179,7 +180,7 @@ class SidecarManager extends ChangeNotifier {
   }
 
   SidecarStartSpec _buildSpec(int port, String token) {
-    final environment = {...Platform.environment, 'MUSIC_FETCH_TOKEN': token};
+    final environment = {...Platform.environment, 'MAGIC_FETCH_TOKEN': token};
     final serveArgs = <String>[
       '--host',
       '127.0.0.1',
@@ -190,13 +191,17 @@ class SidecarManager extends ChangeNotifier {
       '--parent-pid',
       '$pid',
     ];
-    final devCommand = Platform.environment['MUSIC_FETCH_SIDECAR_CMD']?.trim() ?? '';
+    final devCommand = (Platform.environment['MAGIC_FETCH_SIDECAR_CMD'] ??
+            Platform.environment['MUSIC_FETCH_SIDECAR_CMD'])
+        ?.trim() ??
+    '';
     if (devCommand.isNotEmpty) {
       final tokens = splitCommandLine(devCommand);
       if (tokens.isEmpty) {
-        throw SidecarConfigException('环境变量 MUSIC_FETCH_SIDECAR_CMD 为空，无法启动本地服务');
+        throw SidecarConfigException('环境变量 MAGIC_FETCH_SIDECAR_CMD 为空，无法启动本地服务');
       }
-      final devCwd = Platform.environment['MUSIC_FETCH_SIDECAR_CWD'];
+      final devCwd = Platform.environment['MAGIC_FETCH_SIDECAR_CWD'] ??
+        Platform.environment['MUSIC_FETCH_SIDECAR_CWD'];
       return SidecarStartSpec(
         executable: tokens.first,
         arguments: [...tokens.skip(1), ...serveArgs],

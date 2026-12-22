@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:music_fetch_app/core/api_client.dart';
+import 'package:magic_fetch_app/core/api_client.dart';
 
 import '../helpers/test_app.dart';
 

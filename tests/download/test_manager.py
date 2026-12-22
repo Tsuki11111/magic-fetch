@@ -4,12 +4,12 @@ from pathlib import Path
 import httpx
 import pytest
 
-from music_fetch.config import AppConfig
-from music_fetch.domain.models import DownloadStatus
-from music_fetch.download.manager import DownloadManager
-from music_fetch.library.repository import Repository
-from music_fetch.service.errors import ApiError
-from music_fetch.sources.registry import SourceRegistry
+from magic_fetch.config import AppConfig
+from magic_fetch.domain.models import DownloadStatus
+from magic_fetch.download.manager import DownloadManager
+from magic_fetch.library.repository import Repository
+from magic_fetch.service.errors import ApiError
+from magic_fetch.sources.registry import SourceRegistry
 from tests.helpers import FakeSource, make_track
 from tests.http_helpers import make_response
 

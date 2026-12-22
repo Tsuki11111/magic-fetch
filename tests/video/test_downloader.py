@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from music_fetch.video.downloader import is_allowed_media_url
+from magic_fetch.video.downloader import is_allowed_media_url
 
 
 @pytest.mark.parametrize(

@@ -1,6 +1,6 @@
 import os
 
-from music_fetch.parent_watch import is_process_alive, start_parent_watchdog
+from magic_fetch.parent_watch import is_process_alive, start_parent_watchdog
 
 
 def test_is_process_alive_for_current_process() -> None:

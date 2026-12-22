@@ -1,5 +1,5 @@
 [project]
-name = "music-fetch"
+name = "magic-fetch"
 version = "0.1.0"
 description = "个人用音乐搜索聚合、试听、下载与本地曲库工具（Python 端）"
 requires-python = ">=3.12"

@@ -7,17 +7,19 @@ from pathlib import Path
 
 import pytest
 
-from music_fetch.domain.errors import MediaToolError
-from music_fetch.video.models import ExportCancelled
-from music_fetch.video.tools import SystemMediaToolchain, run_process
+from magic_fetch.domain.errors import MediaToolError
+from magic_fetch.video.models import ExportCancelled
+from magic_fetch.video.tools import SystemMediaToolchain, run_process
 
 HAS_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
 
 
 async def test_status_reports_missing_tools(monkeypatch) -> None:
+    monkeypatch.delenv("MAGIC_FETCH_FFMPEG", raising=False)
     monkeypatch.delenv("MUSIC_FETCH_FFMPEG", raising=False)
+    monkeypatch.delenv("MAGIC_FETCH_FFPROBE", raising=False)
     monkeypatch.delenv("MUSIC_FETCH_FFPROBE", raising=False)
-    monkeypatch.setattr("music_fetch.video.tools.shutil.which", lambda name: None)
+    monkeypatch.setattr("magic_fetch.video.tools.shutil.which", lambda name: None)
     toolchain = SystemMediaToolchain()
     status = await toolchain.status()
     assert status.ready is False

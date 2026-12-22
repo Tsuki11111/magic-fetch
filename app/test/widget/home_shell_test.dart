@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:music_fetch_app/app.dart';
-import 'package:music_fetch_app/core/app_controller.dart';
+import 'package:magic_fetch_app/app.dart';
+import 'package:magic_fetch_app/core/app_controller.dart';
 import 'package:provider/provider.dart';
 
 import '../helpers/fakes.dart';
@@ -48,7 +48,7 @@ void main() {
     await tester.pumpWidget(
       ChangeNotifierProvider<AppController>.value(
         value: app,
-        child: const MusicFetchApp(),
+        child: const MagicFetchApp(),
       ),
     );
     await tester.pumpAndSettle();
@@ -91,7 +91,8 @@ void main() {
   });
 
   testWidgets('服务启动失败时展示错误与重试按钮', (tester) async {
-    final devCommand = Platform.environment['MUSIC_FETCH_SIDECAR_CMD'];
+    final devCommand = Platform.environment['MAGIC_FETCH_SIDECAR_CMD'] ??
+        Platform.environment['MUSIC_FETCH_SIDECAR_CMD'];
     if (devCommand != null && devCommand.isNotEmpty) {
       return;
     }
@@ -105,7 +106,7 @@ void main() {
     await tester.pumpWidget(
       ChangeNotifierProvider<AppController>.value(
         value: app,
-        child: const MusicFetchApp(),
+        child: const MagicFetchApp(),
       ),
     );
     await tester.pumpAndSettle();

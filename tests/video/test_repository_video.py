@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from music_fetch.library.repository import Repository
+from magic_fetch.library.repository import Repository
 
 
 @pytest.fixture

@@ -4,15 +4,15 @@ from pathlib import Path
 import httpx
 from fastapi.testclient import TestClient
 
-from music_fetch.config import AppConfig
-from music_fetch.domain.errors import VideoUnavailableError
-from music_fetch.library.repository import Repository
-from music_fetch.service.app import create_app
-from music_fetch.sources.registry import SourceRegistry
-from music_fetch.video.downloader import MediaStreamDownloader
-from music_fetch.video.manager import VideoExportManager
-from music_fetch.video.models import PlaylistEntry, ResolvedPlaylist
-from music_fetch.video.url import VideoUrlNormalizer
+from magic_fetch.config import AppConfig
+from magic_fetch.domain.errors import VideoUnavailableError
+from magic_fetch.library.repository import Repository
+from magic_fetch.service.app import create_app
+from magic_fetch.sources.registry import SourceRegistry
+from magic_fetch.video.downloader import MediaStreamDownloader
+from magic_fetch.video.manager import VideoExportManager
+from magic_fetch.video.models import PlaylistEntry, ResolvedPlaylist
+from magic_fetch.video.url import VideoUrlNormalizer
 from tests.video.fakes import (
     VIDEO_BYTES,
     FakeResolver,
@@ -24,7 +24,7 @@ from tests.video.fakes import (
 )
 
 TOKEN = "test-token"
-HEADERS = {"X-Music-Fetch-Token": TOKEN}
+HEADERS = {"X-Magic-Fetch-Token": TOKEN}
 
 
 def _playlist(*urls: str, kind: str = "parts", title: str = "多 P 测试") -> ResolvedPlaylist:

@@ -38,18 +38,18 @@ VideoExportManager（单工作协程队列 + SQLite video_exports + 进度/取�
 
 `yt-dlp` 只做「解析」，不做下载与后处理；下载进度、取消、封装、校验、入库、UI 全在自有代码内，便于测试与合规控制。
 
-## 3. Python 模块设计（新增 `music_fetch/video/`）
+## 3. Python 模块设计（新增 `magic_fetch/video/`）
 
 | 模块 | 职责 |
 | --- | --- |
 | `video/models.py` | 领域模型：`VideoRef`（bvid/aid、page、canonical_url、original_url）、`BiliVideoInfo`、`BiliAudioStream`（url、headers、ext、codec、bitrate_kbps、filesize、expires_at）、`VideoExportStatus` 枚举 |
 | `video/url.py` | `VideoUrlNormalizer`：解析 BV/av/完整链接/`p=` 参数；`b23.tv` 短链用 httpx 跟随跳转（≤5 跳、超时 10s）并校验最终域名为 `bilibili.com/video/...`；拒绝非 B 站域名、番剧 `/bangumi/`、直播 `/live/`、空间/专栏/音频等不支持类型；纯函数便于单测 |
 | `video/resolver.py` | `VideoResolver` 抽象（`async resolve(ref: VideoRef) -> ResolvedVideo`）；`YtDlpVideoResolver` 实现：`asyncio.to_thread` 调 `yt_dlp.YoutubeDL(...).extract_info(url, download=False)`，用 `asyncio.Lock` 串行解析；校验 `extractor_key == "BiliBili"`；映射元数据与音轨候选；yt-dlp 异常映射为中文 `VideoError` |
-| `video/tools.py` | `MediaToolchain` 抽象 + `SystemMediaToolchain`：定位 `ffmpeg`/`ffprobe`（参数 → 环境变量 `MUSIC_FETCH_FFMPEG`/`MUSIC_FETCH_FFPROBE` → `PATH`）；`status()` 返回可用性与版本；`remux_to_m4a()` 调 ffmpeg（`create_subprocess_exec`，不经过 shell，Windows `CREATE_NO_WINDOW`，超时 120s，可被取消事件终止）；`inspect()` 调 ffprobe 解析 JSON 并校验产物 |
+| `video/tools.py` | `MediaToolchain` 抽象 + `SystemMediaToolchain`：定位 `ffmpeg`/`ffprobe`（参数 → 环境变量 `MAGIC_FETCH_FFMPEG`/`MAGIC_FETCH_FFPROBE` → `PATH`）；`status()` 返回可用性与版本；`remux_to_m4a()` 调 ffmpeg（`create_subprocess_exec`，不经过 shell，Windows `CREATE_NO_WINDOW`，超时 120s，可被取消事件终止）；`inspect()` 调 ffprobe 解析 JSON 并校验产物 |
 | `video/downloader.py` | `AudioStreamDownloader`：持有 httpx.AsyncClient（follow_redirects、超时 30s/连接 10s、默认 UA）；`is_allowed_audio_url()` 校验 `http/https` 与域名后缀白名单（`bilivideo.com`、`bilivideo.cn`、`akamaized.net`、`acgvideo.com`、`mountaintoys.cn`）；流式写 `.part`，回调进度，检查取消事件；网络错误/5xx 重试 ≤2 次 |
 | `video/manager.py` | `VideoExportManager`：队列与状态机（§6），创建/复用/重试/取消/列表/删除文件、临时文件清理、启动恢复；选择候选音轨时取码率最高且在域名白名单内的流（最高码率落在未放行 CDN 时回退到较低码率白名单流，全部不在白名单内则失败）；依赖注入 `Repository`、`AppConfig`、`VideoUrlNormalizer`、`VideoResolver`、`MediaToolchain`、`AudioStreamDownloader` |
 | `service/video_service.py` | `VideoService`：预览解析（`resolve`）与工具状态（`tools_status`）；`VideoExportManager` 负责导出任务；路由只做参数校验与 DTO 转换 |
-| `domain/errors.py` | 新增 `VideoError(MusicFetchError)`、`VideoUrlError`、`VideoUnavailableError`、`MediaToolError`（均带中文 `user_message`） |
+| `domain/errors.py` | 新增 `VideoError(MagicFetchError)`、`VideoUrlError`、`VideoUnavailableError`、`MediaToolError`（均带中文 `user_message`） |
 | `library/repository.py` + `migrations/0002_video_exports.sql` | `VideoExportRecord` 与 CRUD（§4） |
 
 依赖方向：路由 → `VideoService` / `VideoExportManager` → `VideoResolver` / `MediaToolchain` / `AudioStreamDownloader` 抽象与 `Repository`；`yt-dlp`、`ffmpeg` 只出现在具体实现里，可用假实现离线测试。
@@ -82,7 +82,7 @@ info = await asyncio.to_thread(_extract, canonical_url_with_page)
 
 ## 4. 数据库迁移 0002
 
-`music_fetch/library/migrations/0002_video_exports.sql`（幂等，由现有迁移器按序执行）：
+`magic_fetch/library/migrations/0002_video_exports.sql`（幂等，由现有迁移器按序执行）：
 
 ```sql
 CREATE TABLE IF NOT EXISTS video_exports (
@@ -148,7 +148,7 @@ failed / cancelled ── 重试 ──► pending（清空 error/file_path/file
 - 启动恢复：`resolving/downloading/transcoding` → `failed`（服务中断，请重试）；`pending` 重新入队。
 - 删除本地文件：仅 `done` 且有 `file_path` 才允许；按记录的 `file_path` 删除，不受当前下载目录限制（更改下载目录后旧文件仍可删除）；删除文件后记录保留，`file_path`/`file_size` 置空，状态仍为 `done`，界面显示「文件已删除」。
 
-## 7. HTTP API（前缀 `/api`，除 `/health` 外均校验 `X-Music-Fetch-Token`）
+## 7. HTTP API（前缀 `/api`，除 `/health` 外均校验 `X-Magic-Fetch-Token`）
 
 | 方法与路径 | 请求 | 响应 | 说明 |
 | --- | --- | --- | --- |
@@ -184,7 +184,7 @@ DTO：
 
 ## 8. Flutter 设计
 
-- 依赖装配：`AppController` 新增 `video = VideoController(this, pollInterval: downloadPollInterval)`；`MusicFetchApp` 通过 `ChangeNotifierProvider.value` 提供；`HomeShell` 就绪刷新时追加 `unawaited(app.video.refreshFromServer())` 与 `unawaited(app.video.loadTools())`。
+- 依赖装配：`AppController` 新增 `video = VideoController(this, pollInterval: downloadPollInterval)`；`MagicFetchApp` 通过 `ChangeNotifierProvider.value` 提供；`HomeShell` 就绪刷新时追加 `unawaited(app.video.refreshFromServer())` 与 `unawaited(app.video.loadTools())`。
 - 导航：`NavigationRail` 新增「视频」（`Icons.video_library_outlined` / `Icons.video_library`，位于「曲库」与「设置」之间）；`IndexedStack` 顺序：搜索、曲库、视频、设置。
 - 模型（`core/models.dart`）：`VideoToolsDto`、`VideoInfoDto`、`VideoExportDto`（`isActive`：pending/resolving/downloading/transcoding；`isDone`；`progress`）。
 - `ApiClient` 新增：`getVideoTools()`、`resolveVideo(url)`、`createVideoExport(url)`、`listVideoExports({activeOnly})`、`retryVideoExport(id)`、`cancelVideoExport(id)`、`deleteVideoExportFile(id)`；解析/创建请求超时放宽到 30s。
@@ -202,13 +202,13 @@ DTO：
 
 ## 9. CLI
 
-`music-fetch video <url>`：初始化配置与数据库 → 校验链接与 ffmpeg → 创建导出任务并每 0.2s 轮询打印阶段（排队中/解析视频信息/下载音轨 xx%/封装为 m4a）→ 成功打印 `[完成] UP主 - 标题 -> 路径`（退出码 0），失败打印 `[失败] 中文原因`（退出码 1）。与 `download` 共用 `--data-dir`，导出目录遵循设置中的 `download_dir`。
+`magic-fetch video <url>`：初始化配置与数据库 → 校验链接与 ffmpeg → 创建导出任务并每 0.2s 轮询打印阶段（排队中/解析视频信息/下载音轨 xx%/封装为 m4a）→ 成功打印 `[完成] UP主 - 标题 -> 路径`（退出码 0），失败打印 `[失败] 中文原因`（退出码 1）。与 `download` 共用 `--data-dir`，导出目录遵循设置中的 `download_dir`。
 
 ## 10. 依赖、打包与环境
 
 - `requirements.txt` 增加 `yt-dlp==2026.12.12`；`pyproject.toml` 增加 `yt-dlp>=2025.1`；`requirements-dev.txt` 不变。
-- `packaging/server.spec`：`hiddenimports` 追加 `collect_submodules("yt_dlp")`（含 extractors）。实测构建后 sidecar 约 38MB（原 33MB），`dist/music-fetch-windows-x64.zip` 约 34.5MB（原约 30MB）；冻结 sidecar 可正常解析/导出。
-- ffmpeg 不随包分发；`videos` API 的 `tools` 接口与设置页/视频页提示缺失。`MUSIC_FETCH_FFMPEG`/`MUSIC_FETCH_FFPROBE` 可覆盖可执行文件路径（写入 `.env.example`）。
+- `packaging/server.spec`：`hiddenimports` 追加 `collect_submodules("yt_dlp")`（含 extractors）。实测构建后 sidecar 约 38MB（原 33MB），`dist/magic-fetch-windows-x64.zip` 约 34.5MB（原约 30MB）；冻结 sidecar 可正常解析/导出。
+- ffmpeg 不随包分发；`videos` API 的 `tools` 接口与设置页/视频页提示缺失。`MAGIC_FETCH_FFMPEG`/`MAGIC_FETCH_FFPROBE` 可覆盖可执行文件路径（写入 `.env.example`）。
 - 抓取礼貌：解析用串行锁；下载单工作协程、重试 ≤2、超时 30s、请求间隔沿用最低 0.5s 约束；不并发抓取多个视频。
 
 ## 11. 测试策略
@@ -220,7 +220,7 @@ DTO：
   - `tests/video/test_manager.py`：假 Resolver/Toolchain + httpx MockTransport，覆盖完整状态流转、复用、取消、重试、失败清理、启动恢复、ffmpeg 缺失、文件名清洗/防穿越、删除文件；
   - `tests/service/test_video_api.py`：鉴权、各路由与错误码；`tests/test_cli.py`：`video` 参数解析。
 - Flutter 测试：`models`、`api_client`、`video_controller`、`video_page`、`home_shell`（四个导航项）。
-- 真实网络 E2E（实现完成后执行）：用公开视频走 `music-fetch video <url>` 生成 `.m4a`，`ffprobe` 校验仅 AAC 音轨、无视频流、时长一致；服务 API 走 resolve → 创建 → 轮询 → done；校验导出记录与文件清理；打包后冻结 sidecar 再冒烟一次。
+- 真实网络 E2E（实现完成后执行）：用公开视频走 `magic-fetch video <url>` 生成 `.m4a`，`ffprobe` 校验仅 AAC 音轨、无视频流、时长一致；服务 API 走 resolve → 创建 → 轮询 → done；校验导出记录与文件清理；打包后冻结 sidecar 再冒烟一次。
 
 ## 12. 验收对照（AC-09）与风险
 
