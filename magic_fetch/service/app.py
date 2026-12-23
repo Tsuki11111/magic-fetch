@@ -83,7 +83,7 @@ def create_app(
     export_manager = video_manager or VideoExportManager(
         repo, config, normalizer, resolver, toolchain, downloader
     )
-    store = pending_store if pending_store is not None else PendingTrackStore()
+    store = pending_store if pending_store is not None else PendingTrackStore.for_repository(repo)
     context = AppContext(
         config=config,
         repository=repo,

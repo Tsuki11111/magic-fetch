@@ -14,7 +14,7 @@
 | `download/` | `DownloadManager`（单工作协程队列、进度、取消、重试、启动恢复）与 `filename.py` 文件名清洗/防穿越 |
 | `streaming/` | `StreamProxy`：直链缓存与过期余量、Range 透传、上游 401/403/404/410 时重解析一次并重试；在线试听成功拉流（非 HEAD）时把待定搜索曲目按原临时 ID 落库并写 `played_at`（`service/pending_tracks.py` 与搜索/下载共享待定会话） |
 | `video/` | B 站视频导出：`url.py`（BV/av/链接/b23 短链/多 P/合集链接规范化与拒绝规则）、`resolver.py`（yt-dlp 匿名解析单条视频流+音轨候选、多 P/公开合集 flat 列表，无 Cookie 选项）、`downloader.py`（`MediaStreamDownloader` httpx 流式下载视频流/音轨、域名白名单、重试、取消）、`tools.py`（系统 ffmpeg/ffprobe 探测、无损封装 m4a / 合并 mp4、产物校验）、`pipelines.py`（`AudioExportPipeline` / `VideoExportPipeline` 选流→下载→封装/合并→校验）、`manager.py`（`VideoExportManager` 单工作协程按 `format` 分派、批量创建/整批取消/重试/复用/删除文件/启动恢复） |
-| `service/` | FastAPI 应用（`app.py`）：token 鉴权、路由、DTO（`schemas.py`）、统一错误体、搜索/历史/音源/视频服务（`video_service.py`）；`pending_tracks.py` 为搜索结果的内存待定会话（`PendingTrackStore`，临时负 ID，仅在线试听成功或加入下载队列时按原 ID 落库；`DELETE /api/search/session` 丢弃本轮未持久化结果）；`DELETE /api/library/history` 清空试听历史并清理未下载且无下载记录的曲目 |
+| `service/` | FastAPI 应用（`app.py`）：token 鉴权、路由、DTO（`schemas.py`）、统一错误体、搜索/历史/音源/视频服务（`video_service.py`）；`pending_tracks.py` 为搜索结果的内存待定会话（`PendingTrackStore`，临时负 ID，仅在线试听成功或加入下载队列时按原 ID 落库，并以 `for_repository` 从库中最小已落库负 ID 之下续号避免重启撞号；`DELETE /api/search/session` 丢弃本轮未持久化结果）；`DELETE /api/library/history` 清空试听历史并清理未下载且无下载记录的曲目 |
 | `cli/` | `serve`、`search`、`download`、`video`、`sources`、`init-db` 命令入口 |
 
 ### Flutter 端（`app/lib/`）
@@ -40,7 +40,7 @@
 
 ## 数据流
 
-1. **搜索**：Flutter `GET /api/search` → `SearchService` 并发调用已启用源（单源超时 8s，失败隔离）→ 新曲目只存入内存待定会话并分配保留负区间临时 ID（库中已有曲目复用原记录），**不写 SQLite** → 返回 `items` + `failures`；新搜索覆盖上一轮会话，`DELETE /api/search/session`（前端离开搜索页）丢弃未持久化结果；服务重启内存自然清空。
+1. **搜索**：Flutter `GET /api/search` → `SearchService` 并发调用已启用源（单源超时 8s，失败隔离）→ 新曲目只存入内存待定会话并分配保留负区间临时 ID（库中已有曲目复用原记录；重启后从历史最小负 ID 之下续号，不与已落库负 ID 撞号），**不写 SQLite** → 返回 `items` + `failures`；新搜索覆盖上一轮会话，`DELETE /api/search/session`（前端离开搜索页）丢弃未持久化结果；服务重启内存自然清空。
 2. **试听**：Flutter 播放 `GET /api/stream/{track_id}?token=...` → 库中无此曲目时只读待定会话 → `StreamProxy` 解析/复用直链并向上游拉流（透传 Range、过期重解析一次）→ 非 HEAD 且成功打开后按原临时 ID 落库并写 `played_at`（在线试听历史）→ 分块回传；本地文件播放不经过该接口，不计入历史。
 3. **下载**：Flutter `POST /api/downloads`（单曲或批量）→ `DownloadManager` 解析 track_ids（待定会话中的临时曲目按原 ID 落库）→ 队列 → 解析下载地址 → 写 `.part` → 原子改名 → 更新 `downloads`。
 4. **本地播放**：历史 DTO 带 `local_path` → Flutter 用 `DeviceFileSource` 播放本地文件；「本地」页扫描当前下载目录，文件名解析后同样经 `PlayerController` 本地播放。

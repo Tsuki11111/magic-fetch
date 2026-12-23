@@ -49,7 +49,9 @@ class SearchService:
     ) -> None:
         self._repository = repository
         self._registry = registry
-        self._pending = pending_store if pending_store is not None else PendingTrackStore()
+        self._pending = (
+            pending_store if pending_store is not None else PendingTrackStore.for_repository(repository)
+        )
         self._per_source_timeout = per_source_timeout
 
     def _enabled_sources(self, source_filter: Sequence[str] | None) -> list[MusicSource]:

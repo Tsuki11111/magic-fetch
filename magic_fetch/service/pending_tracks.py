@@ -9,6 +9,9 @@ from magic_fetch.domain.models import Track
 from magic_fetch.library.repository import Repository, TrackRecord
 
 # 保留的临时 ID 区间起点：单调递减的负数，远离数据库自增正 ID 与 Flutter 本地页负 ID。
+# 待定曲目试听/下载时会按原临时 ID 落库，因此服务重启后新会话必须从已落库的最小负 ID
+# 之下继续分配（for_repository），否则临时 ID 会与历史曲目撞号：旧下载记录被误显示到新行，
+# 且 DownloadManager / StreamProxy 会先按 id 命中旧曲目而操作错对象。
 PENDING_ID_BASE = -(1 << 52)
 
 
@@ -21,11 +24,19 @@ class PendingTrack:
 class PendingTrackStore:
     """一轮搜索抓取结果的临时存放处；服务重启 / 新搜索 / 清空会话即丢弃。"""
 
-    def __init__(self) -> None:
-        self._next_seq = 0
+    def __init__(self, *, start_seq: int = 0) -> None:
+        self._next_seq = max(0, start_seq)
         self._by_id: dict[int, PendingTrack] = {}
         self._by_key: dict[tuple[str, str], int] = {}
         self._lock = threading.Lock()
+
+    @classmethod
+    def for_repository(cls, repository: Repository) -> "PendingTrackStore":
+        """按库中已落库的最小负 ID 续号，保证新会话的临时 ID 不与历史曲目撞号。"""
+        lowest = repository.lowest_negative_track_id()
+        if lowest is None:
+            return cls()
+        return cls(start_seq=max(0, PENDING_ID_BASE - lowest))
 
     @staticmethod
     def _key(track: Track) -> tuple[str, str]:

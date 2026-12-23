@@ -176,7 +176,7 @@ async def _search(args: argparse.Namespace) -> int:
     repository = Repository(config.db_path)
     repository.initialize()
     registry = create_default_registry()
-    pending_store = PendingTrackStore()
+    pending_store = PendingTrackStore.for_repository(repository)
     service = SearchService(repository, registry, pending_store=pending_store)
     source_filter = (
         [item.strip() for item in args.sources.split(",") if item.strip()] if args.sources else None

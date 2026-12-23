@@ -207,7 +207,7 @@ class PendingTrackStore:
 - **迁移删除旧数据**：迁移 `0004` 会删除旧的仅搜索无下载记录曲目（不可恢复，但符合 v1.6 决策）；已下载/有下载记录的曲目不动。
 - **服务重启使待定结果失效**：搜索结果对应的临时 ID 在服务重启后失效，再点下载/试听会得到 `404 TRACK_NOT_FOUND`，Flutter 提示「曲目不存在」；重新搜索即可。Flutter 侧错误文案沿用服务端中文消息。
 - **试听请求计数口径**：以 `GET /api/stream/{id}` 成功打开上游流为准；Range 续传/拖动只更新时间戳（单条记录）；HEAD 不记；起播失败（上游报错/超时）不记。
-- **临时 ID 冲突**：保留区间 `-(2^52)` 起单调递减，不会与数据库正 ID 或 Dart 本地页负 ID 冲突；单轮搜索 id 数量有限。
+- **临时 ID 冲突**：保留区间 `-(2^52)` 起单调递减，不会与数据库正 ID 或 Dart 本地页负 ID 冲突；单轮搜索 id 数量有限。**（2026-12-23 修复补充）** 待定曲目落库后负 ID 会长期保留，而 `_next_seq` 进程重启后会从 0 重来，可能与历史负 ID 撞号：`PendingTrackStore.for_repository(repository)` 通过 `Repository.lowest_negative_track_id()` 取 `tracks.id` 与 `downloads.track_id` 的最小负值，在其之下续号；`create_app`、`SearchService` 默认构造与 CLI `search` 均使用该方式。
 - **列表/轮询一致性**：临时 ID 落库后保持不变，下载任务 `track_id` 与搜索行一致，避免额外别名映射。
 - **兼容性**：`GET /api/library` 语义变更（只返回试听历史）为产品需求变更；`SearchResponse`、`DownloadDTO` 字段不变。
 

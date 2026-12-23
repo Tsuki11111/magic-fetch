@@ -32,6 +32,19 @@ def make_track(source: str = "audius", track_id: str = "t1", **overrides) -> Tra
     return Track(**fields)
 
 
+def test_lowest_negative_track_id_reports_smallest_persisted_negative(repository: Repository) -> None:
+    assert repository.lowest_negative_track_id() is None
+    assert repository.upsert_tracks([make_track(track_id="p1")])[0].id > 0
+    assert repository.lowest_negative_track_id() is None
+
+    # 库尚未初始化时返回 None，而不是抛错
+    assert Repository(repository.db_path.parent / "fresh.db").lowest_negative_track_id() is None
+
+    repository.insert_track_with_id(-4503599627370519, make_track(track_id="n1"))
+    repository.insert_track_with_id(-4503599627370521, make_track(track_id="n2"))
+    assert repository.lowest_negative_track_id() == -4503599627370521
+
+
 def test_initialize_is_idempotent(tmp_path: Path) -> None:
     db_path = tmp_path / "music.db"
     repo = Repository(db_path)

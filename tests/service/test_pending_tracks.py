@@ -53,3 +53,32 @@ def test_pending_store_begin_session_and_clear(tmp_path: Path) -> None:
     assert store.clear() == 0
     assert store.persist(id2, repo) is None
     assert store.add(make_track("fake", "2")) < id3
+
+
+def test_pending_store_for_repository_continues_below_persisted_ids(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    first_session = PendingTrackStore.for_repository(repo)
+    old_id = first_session.add(make_track("fake", "1", title="旧待定曲目"))
+    assert old_id == PENDING_ID_BASE - 1
+    assert first_session.persist(old_id, repo).id == old_id
+
+    # 模拟服务重启：新会话跳过库中已落库的负 ID，不与旧曲目撞号
+    restarted = PendingTrackStore.for_repository(repo)
+    new_id = restarted.add(make_track("fake", "2", title="新待定曲目"))
+    assert new_id == old_id - 1
+    record = restarted.persist(new_id, repo)
+    assert record is not None and record.id == new_id and record.title == "新待定曲目"
+    assert repo.get_track(old_id).title == "旧待定曲目"
+
+
+def test_pending_store_for_repository_without_negative_ids_starts_at_base(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    positive = repo.upsert_tracks([make_track("fake", "pos", title="普通曲目")])[0]
+    assert positive.id > 0
+    store = PendingTrackStore.for_repository(repo)
+    assert store.add(make_track("fake", "1")) == PENDING_ID_BASE - 1
+
+    # 库尚未初始化（例如首次启动时 create_app 先于 initialize 构造待定表）也不报错
+    uninitialized = Repository(tmp_path / "missing-parent" / "music.db")
+    assert uninitialized.lowest_negative_track_id() is None
+    assert PendingTrackStore.for_repository(uninitialized).add(make_track("fake", "1")) == PENDING_ID_BASE - 1

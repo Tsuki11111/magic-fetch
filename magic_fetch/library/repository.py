@@ -348,6 +348,28 @@ class Repository:
             row = connection.execute("SELECT * FROM tracks WHERE id = ?", (track_id,)).fetchone()
         return _row_to_track(row)
 
+    def lowest_negative_track_id(self) -> int | None:
+        """返回已落库的最小负曲目 ID（含下载记录引用的负 track_id）；库未初始化或无记录返回 None。"""
+        try:
+            with self._connect() as connection:
+                tables = {
+                    row[0]
+                    for row in connection.execute(
+                        "SELECT name FROM sqlite_master WHERE type = 'table'"
+                    )
+                }
+                if not {"tracks", "downloads"} <= tables:
+                    return None
+                row = connection.execute(
+                    "SELECT MIN(id) FROM ("
+                    "SELECT id FROM tracks WHERE id < 0 "
+                    "UNION ALL "
+                    "SELECT track_id AS id FROM downloads WHERE track_id < 0)"
+                ).fetchone()
+        except sqlite3.OperationalError:
+            return None
+        return row[0] if row and row[0] is not None else None
+
     def mark_track_played(self, track_id: int, played_at: str | None = None) -> None:
         """记录/更新曲目最近一次在线试听时间（幂等：只保留一条记录）。"""
         timestamp = played_at or _utc_now()

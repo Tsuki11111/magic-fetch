@@ -5,8 +5,10 @@ from fastapi.testclient import TestClient
 
 from magic_fetch.config import AppConfig
 from magic_fetch.domain.errors import SourceTimeoutError
+from magic_fetch.library.repository import Repository
 from magic_fetch.sources.registry import SourceRegistry
 from magic_fetch.service.app import create_app
+from magic_fetch.service.pending_tracks import PENDING_ID_BASE
 from tests.helpers import FakeSource, make_track
 
 TOKEN = "test-token"
@@ -186,6 +188,25 @@ def test_settings_get_and_update(client_factory, tmp_path: Path) -> None:
         )
         assert invalid.status_code == 400
         assert invalid.json()["error"]["code"] == "INVALID_DOWNLOAD_DIR"
+
+
+def test_restart_pending_ids_do_not_collide_with_persisted_negative_tracks(
+    client_factory, tmp_path
+) -> None:
+    # 模拟上一会话：待定曲目试听/下载后按负临时 ID 落库
+    repo = Repository(tmp_path / "data" / "music.db")
+    repo.initialize()
+    old_id = PENDING_ID_BASE - 1
+    repo.insert_track_with_id(old_id, make_track("good", "old", title="旧待定曲目"))
+
+    source = FakeSource("good", "Good", tracks=[make_track("good", "new", title="新曲目")])
+    with client_factory([source]) as client:
+        items = client.get("/api/search", params={"q": "x", "limit": 5}, headers=HEADERS).json()["items"]
+    assert len(items) == 1
+    assert items[0]["title"] == "新曲目"
+    # 重启后的临时 ID 从已落库的最小负 ID 之下继续分配，不撞旧曲目也不误标已下载
+    assert items[0]["id"] == old_id - 1
+    assert items[0]["downloaded"] is False
 
 
 def test_validation_and_not_found_error_envelopes(client_factory) -> None:
