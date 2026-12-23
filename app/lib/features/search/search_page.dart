@@ -45,6 +45,15 @@ class _SearchPageState extends State<SearchPage> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<void> _openInFolder(String path) async {
+    final app = context.read<AppController>();
+    final ok = await app.folderOpener.revealFile(path);
+    if (!mounted || ok) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('无法打开本地目录，请确认文件仍存在')),
+    );
+  }
+
   Future<void> _downloadSelected() async {
     final search = context.read<SearchController>();
     final downloads = context.read<DownloadController>();
@@ -466,6 +475,9 @@ class _SearchPageState extends State<SearchPage> {
     ];
     final reason = track.unavailableReason;
     final tint = p.coverFor(track.id);
+    final filePath = latest?.filePath ?? track.localPath;
+    final canOpenFolder =
+        isDownloaded && filePath != null && filePath.isNotEmpty;
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 14, 8),
       decoration: BoxDecoration(
@@ -596,6 +608,7 @@ class _SearchPageState extends State<SearchPage> {
                 scheme,
                 label,
                 onDownload: track.downloadable ? () => _enqueueSingle(track) : null,
+                onOpenFolder: canOpenFolder ? () => _openInFolder(filePath) : null,
               ),
             ),
           ),
@@ -614,6 +627,7 @@ class _SearchPageState extends State<SearchPage> {
     ColorScheme scheme,
     TextStyle? label, {
     VoidCallback? onDownload,
+    VoidCallback? onOpenFolder,
   }) {
     if (active != null) {
       final progress = active.progress;
@@ -655,27 +669,47 @@ class _SearchPageState extends State<SearchPage> {
       );
     }
     if (isDownloaded) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: p.jadeSoft,
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.check_circle_rounded, color: p.jade, size: 14),
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: p.jadeSoft,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.check_circle_rounded, color: p.jade, size: 14),
+                const SizedBox(width: 4),
+                Text(
+                  '已下载',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: p.jade,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (onOpenFolder != null) ...[
             const SizedBox(width: 4),
-            Text(
-              '已下载',
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: p.jade,
+            IconButton(
+              tooltip: '在本地目录打开',
+              onPressed: onOpenFolder,
+              style: IconButton.styleFrom(
+                foregroundColor: p.ink3,
+                fixedSize: const Size(30, 30),
+                minimumSize: const Size(30, 30),
+                padding: EdgeInsets.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
+              icon: const Icon(Icons.folder_open_rounded, size: 18),
             ),
           ],
-        ),
+        ],
       );
     }
     final status = latest?.status ?? trackDownloadStatus;

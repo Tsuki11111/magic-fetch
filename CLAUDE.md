@@ -3,7 +3,7 @@
 ## 项目是什么
 
 个人用的音乐搜索聚合、选择性下载与本地曲库播放工具：Python 3.12 负责多源搜索、SQLite 入库与下载，Flutter 负责轻量本地曲库与播放；v1.1 新增 B 站视频音频导出（解析公开视频 → 下载 AAC 音轨 → 系统 ffmpeg 无损封装为纯音频 `.m4a`），v1.5 新增 B 站视频 MP4 导出与多 P/合集批量（DASH 视频流 + AAC 音轨 → ffmpeg `-c copy` 合并 `.mp4`，单次 ≤50 项），v1.6 起「历史」仅保留在线试听过的曲目并支持清空历史、搜索抓取结果不落库（仅试听成功或下载入队时持久化）、搜索页默认单曲「下载」+ 可选多选模式、设置页数据目录可打开本地目录。
-当前阶段：M1–M7 + v1.1 + v1.3 本地目录打开/删除修复 + v1.4「本地」页 + 播放卡顿修复 + 单实例限制 + 白名单修复 + 视频页文件定位 + 风控提示 + v1.5 MP4 导出/批量 + 视频导出记录删除/清理 + 简约蓝白粉 UI + v1.6 播放历史/搜索会话 + magic-fetch 更名、头像图标与仓库/代码包彻底改名已完成（Python 端 7 个内置音源 + FastAPI 服务/流代理/下载/视频导出/CLI，239 项 pytest；Flutter Windows 应用含 SidecarManager/搜索/历史/本地/视频/下载/播放器/设置，98 项 flutter test，`flutter analyze` 0 问题；`scripts/build_windows.ps1` 一键打包产出 `dist/magic-fetch-windows-x64.zip` 约 35.3MB，解压即可运行）。
+当前阶段：M1–M7 + v1.1 + v1.3 本地目录打开/删除修复 + v1.4「本地」页 + 播放卡顿修复 + 单实例限制 + 白名单修复 + 视频页文件定位 + 风控提示 + v1.5 MP4 导出/批量 + 视频导出记录删除/清理 + 简约蓝白粉 UI + v1.6 播放历史/搜索会话 + v1.6.2 搜索页已下载本地目录按钮 + magic-fetch 更名、头像图标与仓库/代码包彻底改名已完成（Python 端 7 个内置音源 + FastAPI 服务/流代理/下载/视频导出/CLI，239 项 pytest；Flutter Windows 应用含 SidecarManager/搜索/历史/本地/视频/下载/播放器/设置，99 项 flutter test，`flutter analyze` 0 问题；`scripts/build_windows.ps1` 一键打包产出 `dist/magic-fetch-windows-x64.zip` 约 35.3MB，解压即可运行）。
 形态：Windows 桌面优先，Flutter Windows 应用 + 随包 Python FastAPI sidecar，打包为可执行程序。
 硬约束：仅限个人学习研究；公开源只对标记可下载的条目开放下载，主流平台适配器只做公开可访问内容，不做 VIP/付费/DRM/验证码绕过。酷狗匿名取流需登录，当前仅元数据适配器。B 站功能只处理匿名公开内容（单视频、多 P 投稿或公开合集，批量仅 MP4 且单次 ≤50 项，不做 UP 主空间/系列/收藏夹/全站抓取），不传 Cookie/账号参数，VIP/付费/充电/登录可见/风控校验内容直接失败并给中文原因，不绕过；音视频下载地址都过域名白名单。
 

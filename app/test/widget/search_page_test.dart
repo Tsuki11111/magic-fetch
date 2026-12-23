@@ -4,13 +4,15 @@ import 'package:material_ui/material_ui.dart' hide SearchController;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:magic_fetch_app/features/search/search_page.dart';
 
+import '../helpers/fakes.dart';
 import '../helpers/test_app.dart';
 
 void main() {
   testWidgets('搜索展示结果与不可用原因，勾选下载并轮询到完成', (tester) async {
     var completed = false;
     List<int>? postedTrackIds;
-    final app = createTestApp((request) async {
+    final opener = FakeFolderOpener();
+    final app = createTestApp(folderOpener: opener, (request) async {
       final path = request.url.path;
       if (path == '/api/search') {
         return jsonResponse({
@@ -94,11 +96,19 @@ void main() {
 
     await tester.pump(const Duration(milliseconds: 40));
     expect(find.textContaining('下载中'), findsWidgets);
+    expect(find.byTooltip('在本地目录打开'), findsNothing);
 
     completed = true;
     await tester.pump(const Duration(milliseconds: 60));
     await tester.pump(const Duration(milliseconds: 60));
     expect(find.text('已下载'), findsOneWidget);
+
+    // 下载完成后「已下载」旁出现在本地目录打开按钮
+    final openButton = find.byTooltip('在本地目录打开');
+    expect(openButton, findsOneWidget);
+    await tester.tap(openButton);
+    await tester.pump();
+    expect(opener.revealedFiles, ['C:/dl/晴天.mp3']);
   });
 
   testWidgets('默认模式单曲下载按钮可直接入队', (tester) async {
@@ -201,6 +211,42 @@ void main() {
     expect(find.byType(Checkbox), findsNothing);
     expect(find.text('已选 1 首'), findsNothing);
     expect(find.widgetWithText(TextButton, '多选'), findsOneWidget);
+  });
+
+  testWidgets('搜索结果中已下载曲目可打开本地目录，失败时给出提示', (tester) async {
+    final opener = FakeFolderOpener(revealResult: false);
+    final app = createTestApp(folderOpener: opener, (request) async {
+      if (request.url.path == '/api/search') {
+        return jsonResponse({
+          'items': [
+            trackJson(
+              id: 3,
+              title: '稻香',
+              downloaded: true,
+              downloadStatus: 'done',
+              localPath: 'C:/dl/稻香.mp3',
+            ),
+          ],
+          'failures': [],
+        });
+      }
+      return jsonResponse({'error': {'code': 'NOT_FOUND', 'message': '接口不存在'}}, statusCode: 404);
+    });
+    addTearDown(app.dispose);
+
+    await tester.pumpWidget(wrapWithProviders(app, const SearchPage()));
+    await tester.enterText(find.byType(TextField), '周杰伦');
+    await tester.tap(find.widgetWithText(FilledButton, '搜索'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('已下载'), findsOneWidget);
+    final openButton = find.byTooltip('在本地目录打开');
+    expect(openButton, findsOneWidget);
+    await tester.tap(openButton);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(opener.revealedFiles, ['C:/dl/稻香.mp3']);
+    expect(find.text('无法打开本地目录，请确认文件仍存在'), findsOneWidget);
   });
 
   testWidgets('搜索无结果时展示空态', (tester) async {
