@@ -139,3 +139,7 @@ powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1
 - [docs/adr/0001-python-sidecar-http.md](docs/adr/0001-python-sidecar-http.md)：架构决策记录
 - [docs/architecture.md](docs/architecture.md)：模块职责与数据流
 - [BACKLOG.md](BACKLOG.md)：当前状态与待办
+
+## 许可证
+
+本项目采用 [MIT License](LICENSE) 授权。
