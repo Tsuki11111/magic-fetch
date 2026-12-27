@@ -4,6 +4,31 @@
 
 > 仅限个人学习研究使用；请遵守所在地法律与音乐平台条款，下载内容不得传播、商用或公开分享。
 
+## 界面预览
+
+> 以下画面截取自产品宣传片（1920×1080 · 30fps）。
+
+![magic·fetch 宣传片片尾](docs/images/promo/00-endcard.jpg)
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/promo/01-search.jpg" alt="搜索"><br><b>搜索</b> · 7 个音源一次聚合</td>
+    <td width="50%" align="center"><img src="docs/images/promo/02-listen.jpg" alt="试听"><br><b>试听</b> · 点一下，在线试听</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/promo/03-download.jpg" alt="下载"><br><b>下载</b> · 挑几首，批量下载</td>
+    <td align="center"><img src="docs/images/promo/04-video-export.jpg" alt="视频导出"><br><b>视频导出</b> · 粘贴 B 站链接，m4a / mp4 一键导出</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/promo/05-mp4-export.jpg" alt="MP4 导出"><br><b>MP4 批量导出</b> · 最高 1080P，H.264 + AAC 无损封装</td>
+    <td align="center"><img src="docs/images/promo/06-runtime.jpg" alt="运行环境"><br><b>运行环境</b> · ffmpeg 套件、sidecar 修复包，应用内一键下载校验</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/promo/07-history.jpg" alt="历史"><br><b>历史</b> · 每一次试听，自动记入历史</td>
+    <td align="center"><img src="docs/images/promo/08-five-pages.jpg" alt="五页直达"><br><b>五页直达</b> · 一个窗口，五页直达</td>
+  </tr>
+</table>
+
 ## 下载安装（Windows 一键绿色包）
 
 本仓库的 [Releases](https://github.com/Tsuki11111/magic-fetch/releases/latest) 页面提供可直接运行的绿色包 `magic-fetch-windows-x64.zip`（约 34.9 MB）：
