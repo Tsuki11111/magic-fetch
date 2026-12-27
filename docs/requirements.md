@@ -286,7 +286,7 @@
 ## 10. 环境约束与风险
 
 - **Flutter 未安装**：本机 `flutter`、`dart` 不在 PATH，常见目录也未找到 SDK → 需安装 Flutter SDK 及 Windows 桌面构建依赖（Visual Studio C++ 桌面开发组件）；打包 exe 需要 PyInstaller 与安装器工具（Inno Setup 或绿色 zip）。
-- **源可用性**：2026-12-20 实测：Audius、ccMixter 及五家主流平台搜索入口均可达（网易云 `music.163.com`、QQ `c.y.qq.com`、酷狗 `mobiles.kugou.com`、酷我旧接口 `search.kuwo.cn`、咪咕 `pd.musicapp.migu.cn`）；播放地址解析实测：网易云（`outer/url`）、QQ 音乐（`musicu.fcg` vkey）、酷我（`antiserver.kuwo.cn/anti.s`）、咪咕（`app.pd.nf.migu.cn` `listenSong.do` 302）可匿名取流；酷狗匿名取流需登录（`play/getdata` 返回 `err_code 30020`），故酷狗适配器仅提供元数据。酷狗 `mobilecdn` 不可达、酷我新版 API 需 cookie/csrf、咪咕旧 `cms_search_do` 已跳转且忽略 `pageSize`；Internet Archive、Openverse 当前网络超时；Jamendo 需 `client_id`。
+- **源可用性**：2026-12-20 实测：Audius、ccMixter 及五家主流平台搜索入口均可达（网易云 `music.163.com`、QQ `c.y.qq.com`、酷狗 `mobiles.kugou.com`、酷我旧接口 `search.kuwo.cn`、咪咕 `pd.musicapp.migu.cn`）；播放地址解析实测：网易云（`outer/url`）、QQ 音乐（`musicu.fcg` vkey）、酷我（`antiserver.kuwo.cn/anti.s`）、咪咕（`app.pd.nf.migu.cn` `listenSong.do` 302）可匿名取流；酷狗匿名取流需登录（`play/getdata` 返回 `err_code 30020`），故酷狗适配器仅提供元数据。酷狗 `mobilecdn` 不可达、酷我新版 API 需 cookie/csrf、咪咕旧 `cms_search_do` 已跳转且忽略 `pageSize`；Internet Archive、Openverse 当前网络超时；Jamendo 需 `client_id`。2026-12-27 复测：QQ 音乐搜索旧接口 `c.y.qq.com/soso/fcgi-bin/client_search_cp` 已返回 HTTP 500 空响应，适配器改用 `shc.y.qq.com` 同路径接口并以 `u.y.qq.com`/`u6.y.qq.com` 的 `musicu.fcg` 搜索（`DoSearchForQQMusicDesktop`）回退，网关存在按 IP 的间歇性 2001 风控。
 - **主流平台接口漂移**：第三方非官方协议随时变化；适配器需可快速修复/关闭，单源失效不影响核心流程。参考库（pyncm、QQMusicApi 等）复用前需核对许可证与维护状态。
 - **打包风险**：PyInstaller 单文件 exe 可能被杀毒软件误报 → 优先 `--onedir`；子进程可能成为孤儿进程 → 需父进程存活检测与退出清理。
 - **合规风险**：主流平台适配器由用户自装/自行启用并自担版权、平台条款与封号风险；公开源也须遵守 CC 等授权条款（部分 CC BY-NC 不可商用）。

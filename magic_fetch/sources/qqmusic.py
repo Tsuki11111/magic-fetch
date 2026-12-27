@@ -1,11 +1,17 @@
 """QQ 音乐适配器（仅公开可访问的免费内容）。
 
-接口说明（2026-12-20 实测）：
-- 搜索：GET https://c.y.qq.com/soso/fcgi-bin/client_search_cp?w=&format=json&p=1&n=
+接口说明（2026-12-27 实测）：
+- 搜索：GET https://shc.y.qq.com/soso/fcgi-bin/client_search_cp?w=&format=json&p=1&n=
+  原 c.y.qq.com 的同名 CGI 已固定返回 HTTP 500 空响应，改用 Web 侧同域名 shc.y.qq.com，
+  返回结构与旧接口一致（偶发 500，交给 HttpSource 重试或回退）。
+- 搜索回退：POST https://u.y.qq.com 或 https://u6.y.qq.com 的 /cgi-bin/musicu.fcg
+  （module=music.search.SearchCgiService，method=DoSearchForQQMusicDesktop），返回
+  req.data.body.song.list（字段为 mid/name/album{name,mid}/pay.pay_play，与旧接口不同名）。
+  网关按 IP 间歇性风控：req.code=2001，或 code=0 但 is_filter 非 0 的假空结果。
 - 播放地址：GET https://u.y.qq.com/cgi-bin/musicu.fcg?data={vkey.GetVkeyServer 请求}
   返回 req_0.data.midurlinfo[0].purl 与 req_0.data.sip；免费曲目（pay.payplay==0）可取得
   purl（m4a，实测 206 audio/mp4）；VIP 曲目 purl 为空。
-- 仅 pay.payplay == 0 视为可播/可下，不做任何绕过。
+- 仅 pay.payplay == 0（网关为 pay.pay_play == 0）视为可播/可下，不做任何绕过。
 """
 
 from __future__ import annotations
@@ -13,10 +19,15 @@ from __future__ import annotations
 import json
 import re
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from typing import Any
 
+import httpx
+
 from magic_fetch.domain.errors import (
+    SourceError,
     SourceParseError,
+    SourceRequestError,
     TrackNotDownloadableError,
     TrackNotPlayableError,
 )
@@ -24,6 +35,7 @@ from magic_fetch.domain.models import DownloadInfo, StreamInfo, Track
 from magic_fetch.sources.base import HttpSource
 
 _UNAVAILABLE_REASON = "VIP/付费内容暂不支持试听与下载"
+_RATE_LIMITED_REASON = "QQ 音乐搜索被限流，请稍后重试"
 _EXT_PATTERN = re.compile(r"\.([a-zA-Z0-9]{2,5})(?:\?|$)")
 
 
@@ -32,12 +44,43 @@ class QQMusicSource(HttpSource):
     display_name = "QQ 音乐"
     is_public_licensed = False
 
-    SEARCH_URL = "https://c.y.qq.com/soso/fcgi-bin/client_search_cp"
+    SEARCH_URL = "https://shc.y.qq.com/soso/fcgi-bin/client_search_cp"
+    SEARCH_GATEWAY_URLS = (
+        "https://u.y.qq.com/cgi-bin/musicu.fcg",
+        "https://u6.y.qq.com/cgi-bin/musicu.fcg",
+    )
     VKEY_URL = "https://u.y.qq.com/cgi-bin/musicu.fcg"
     GUID = "1000000000"
     _HEADERS = {"Referer": "https://y.qq.com/"}
+    _GATEWAY_MODULE = "music.search.SearchCgiService"
+    _GATEWAY_METHOD = "DoSearchForQQMusicDesktop"
+
+    def __init__(
+        self,
+        *,
+        transport: httpx.AsyncBaseTransport | None = None,
+        client: httpx.AsyncClient | None = None,
+    ) -> None:
+        super().__init__(transport=transport, client=client)
+        self._preferred_search_route: str | None = None
 
     async def search(self, keyword: str, limit: int) -> list[Track]:
+        routes: list[tuple[str, Any]] = [("legacy", self._search_legacy)]
+        routes += [(url, partial(self._search_gateway, url)) for url in self.SEARCH_GATEWAY_URLS]
+        # 上次成功的路由排最前，避免在已失效或被风控的接口上重复等待
+        routes.sort(key=lambda route: route[0] != self._preferred_search_route)
+        last_error: SourceError | None = None
+        for route_name, route in routes:
+            try:
+                tracks = await route(keyword, limit)
+            except SourceError as error:
+                last_error = error
+                continue
+            self._preferred_search_route = route_name
+            return tracks
+        raise last_error or SourceParseError("QQ 音乐搜索失败")
+
+    async def _search_legacy(self, keyword: str, limit: int) -> list[Track]:
         payload = await self.get_json(
             self.SEARCH_URL,
             params={"w": keyword, "format": "json", "p": 1, "n": limit},
@@ -48,18 +91,59 @@ class QQMusicSource(HttpSource):
         items = song.get("list") if isinstance(song, dict) else None
         if not isinstance(items, list):
             raise SourceParseError("QQ 音乐返回格式异常")
+        return self._tracks_from_items(items, self._to_track)
+
+    async def _search_gateway(self, url: str, keyword: str, limit: int) -> list[Track]:
+        body = {
+            "comm": {"ct": 19, "cv": 1859, "uin": "0"},
+            "req": {
+                "module": self._GATEWAY_MODULE,
+                "method": self._GATEWAY_METHOD,
+                "param": {
+                    "grp": 1,
+                    "num_per_page": limit,
+                    "page_num": 1,
+                    "query": keyword,
+                    "search_type": 0,
+                },
+            },
+        }
+        response = await self.request("POST", url, json_body=body, headers=self._HEADERS)
+        try:
+            payload = response.json()
+        except ValueError as error:
+            raise SourceParseError("音源返回的数据格式无法解析") from error
+        req = payload.get("req") if isinstance(payload, dict) else None
+        if not isinstance(req, dict):
+            raise SourceParseError("QQ 音乐返回格式异常")
+        code = req.get("code")
+        if code == 2001:
+            raise SourceRequestError(_RATE_LIMITED_REASON)
+        if code != 0:
+            raise SourceRequestError(f"QQ 音乐搜索失败（code {code}）")
+        data = req.get("data") if isinstance(req.get("data"), dict) else {}
+        song = (data.get("body") or {}).get("song") if isinstance(data.get("body"), dict) else None
+        items = song.get("list") if isinstance(song, dict) else None
+        meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}
+        if not isinstance(items, list):
+            raise SourceParseError("QQ 音乐返回格式异常")
+        if not items and meta.get("is_filter") not in (0, None):
+            raise SourceRequestError(_RATE_LIMITED_REASON)
+        return self._tracks_from_items(items, self._gateway_to_track)
+
+    def _tracks_from_items(self, items: list[Any], convert: Any) -> list[Track]:
         tracks: list[Track] = []
         for item in items:
             if not isinstance(item, dict):
                 continue
             try:
-                tracks.append(self._to_track(item))
+                tracks.append(convert(item))
             except (KeyError, TypeError, ValueError):
                 continue
         return tracks
 
     def _to_track(self, item: dict[str, Any]) -> Track:
-        songmid = str(item["songmid"]).strip()
+        songmid = str(item.get("songmid") or "").strip()
         if not songmid:
             raise ValueError("missing songmid")
         title = str(item.get("songname") or "").strip() or "未知曲目"
@@ -94,6 +178,22 @@ class QQMusicSource(HttpSource):
             unavailable_reason=None if free else _UNAVAILABLE_REASON,
             source_url=f"https://y.qq.com/n/ryqq/songDetail/{songmid}",
             extra={"songmid": songmid, "payplay": payplay},
+        )
+
+    def _gateway_to_track(self, item: dict[str, Any]) -> Track:
+        album = item.get("album") if isinstance(item.get("album"), dict) else {}
+        pay = item.get("pay") if isinstance(item.get("pay"), dict) else {}
+        # 网关字段名与旧接口不同，先规范成旧接口形状再复用 _to_track（同一处免费判定）
+        return self._to_track(
+            {
+                "songmid": item.get("mid"),
+                "songname": item.get("name") or item.get("title"),
+                "singer": item.get("singer"),
+                "albumname": album.get("name"),
+                "albummid": album.get("mid"),
+                "interval": item.get("interval"),
+                "pay": {"payplay": pay.get("pay_play")},
+            }
         )
 
     @staticmethod
