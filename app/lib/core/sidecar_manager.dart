@@ -305,7 +305,7 @@ class SidecarManager extends ChangeNotifier {
     while (stopwatch.elapsed < readyTimeout) {
       if (_disposed || _exited || _process != process) return false;
       if (await _ping(baseUrl)) return true;
-      await Future<void>.delayed(const Duration(milliseconds: 250));
+      await Future<void>.delayed(const Duration(milliseconds: 80));
     }
     return false;
   }

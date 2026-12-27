@@ -87,6 +87,7 @@ class _HomeShellState extends State<HomeShell> {
       await app.loadSources();
       if (!mounted) return;
       unawaited(app.library.reload());
+      unawaited(app.local.reload());
       await app.downloads.refreshFromServer(notifySettled: false);
       if (!mounted) return;
       app.search.applyLatestDownloads(app.downloads.latestByTrack);
@@ -120,72 +121,53 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppController>();
-    switch (app.status) {
-      case AppStatus.starting:
-        return _StatusScaffold(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const _BrandMark(size: 56),
-              const SizedBox(height: 20),
-              const SizedBox(
-                width: 24,
-                height: 24,
-                child: CircularProgressIndicator(strokeWidth: 2.5),
-              ),
-              const SizedBox(height: 14),
-              const Text('正在启动本地服务…'),
-            ],
-          ),
-        );
-      case AppStatus.failed:
-        return _StatusScaffold(
-          child: _FailedView(
-            message: app.error ?? '本地服务启动失败',
-            logTail: app.logTail,
-            onRetry: () => app.restartSidecar(),
-          ),
-        );
-      case AppStatus.ready:
-      case AppStatus.disconnected:
-        final p = AppPalette.of(context);
-        return Scaffold(
-          backgroundColor: p.bg,
-          body: Row(
-            children: [
-              AppSidebar(
-                selectedIndex: _index,
-                connected: app.status == AppStatus.ready,
-                onSelect: _onSelect,
-              ),
-              Expanded(
-                child: Column(
-                  children: [
-                    if (app.status == AppStatus.disconnected)
-                      _DisconnectedBanner(
-                        message: app.error ?? '本地服务已断开',
-                        onRestart: () => app.restartSidecar(),
-                      ),
-                    Expanded(
-                      child: IndexedStack(
-                        index: _index,
-                        children: const [
-                          SearchPage(),
-                          LibraryPage(),
-                          LocalPage(),
-                          VideoPage(),
-                          SettingsPage(),
-                        ],
-                      ),
-                    ),
-                    const PlayerBar(),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
+    if (app.status == AppStatus.failed) {
+      return _StatusScaffold(
+        child: _FailedView(
+          message: app.error ?? '本地服务启动失败',
+          logTail: app.logTail,
+          onRetry: () => app.restartSidecar(),
+        ),
+      );
     }
+    // 本地服务启动中也不再整屏等待：直接展示主界面，侧栏提示「启动中」，就绪后自动刷新数据。
+    final p = AppPalette.of(context);
+    return Scaffold(
+      backgroundColor: p.bg,
+      body: Row(
+        children: [
+          AppSidebar(
+            selectedIndex: _index,
+            status: app.status,
+            onSelect: _onSelect,
+          ),
+          Expanded(
+            child: Column(
+              children: [
+                if (app.status == AppStatus.disconnected)
+                  _DisconnectedBanner(
+                    message: app.error ?? '本地服务已断开',
+                    onRestart: () => app.restartSidecar(),
+                  ),
+                Expanded(
+                  child: IndexedStack(
+                    index: _index,
+                    children: const [
+                      SearchPage(),
+                      LibraryPage(),
+                      LocalPage(),
+                      VideoPage(),
+                      SettingsPage(),
+                    ],
+                  ),
+                ),
+                const PlayerBar(),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -218,17 +200,22 @@ class AppSidebar extends StatelessWidget {
   const AppSidebar({
     super.key,
     required this.selectedIndex,
-    required this.connected,
+    required this.status,
     required this.onSelect,
   });
 
   final int selectedIndex;
-  final bool connected;
+  final AppStatus status;
   final ValueChanged<int> onSelect;
 
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
+    final (Color dotColor, String statusLabel) = switch (status) {
+      AppStatus.ready => (const Color(0xFF22C55E), '本地服务已连接'),
+      AppStatus.starting => (p.blue, '本地服务启动中…'),
+      _ => (p.danger, '本地服务已断开'),
+    };
     return Container(
       width: 224,
       decoration: BoxDecoration(
@@ -308,13 +295,13 @@ class AppSidebar extends StatelessWidget {
                       width: 7,
                       height: 7,
                       decoration: BoxDecoration(
-                        color: connected ? const Color(0xFF22C55E) : p.danger,
+                        color: dotColor,
                         shape: BoxShape.circle,
                       ),
                     ),
                     const SizedBox(width: 7),
                     Text(
-                      connected ? '本地服务已连接' : '本地服务已断开',
+                      statusLabel,
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: p.ink2),
                     ),
                   ],

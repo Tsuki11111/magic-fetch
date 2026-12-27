@@ -1,8 +1,10 @@
 import 'dart:io';
 
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:magic_fetch_app/app.dart';
+import 'package:magic_fetch_app/core/api_client.dart';
 import 'package:magic_fetch_app/core/app_controller.dart';
 import 'package:provider/provider.dart';
 
@@ -88,6 +90,68 @@ void main() {
     expect(find.text('下载目录'), findsOneWidget);
     expect(find.text('C:/dl'), findsOneWidget);
     expect(find.widgetWithText(SwitchListTile, '网易云音乐'), findsOneWidget);
+  });
+
+  testWidgets('本地服务启动中直接进入主界面，就绪后自动加载数据', (tester) async {
+    final app = AppController(
+      autoStart: false,
+      audioBackend: FakeAudioBackend(),
+      musicScanner: FakeLocalMusicScanner(),
+    );
+    addTearDown(app.dispose);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppController>.value(
+        value: app,
+        child: const MagicFetchApp(),
+      ),
+    );
+    await tester.pump();
+
+    // 启动期不再整屏转圈：侧栏、搜索页立即可见可输入
+    expect(find.byType(AppSidebar), findsOneWidget);
+    expect(find.text('本地服务启动中…'), findsOneWidget);
+    expect(find.text('搜索音乐'), findsOneWidget);
+    expect(find.text('正在启动本地服务…'), findsNothing);
+
+    app.attachClientForTest(ApiClient(
+      baseUrl: testBaseUrl,
+      token: testToken,
+      httpClient: MockClient((request) async {
+        final path = request.url.path;
+        if (path == '/api/sources') {
+          return jsonResponse([
+            {
+              'name': 'netease',
+              'display_name': '网易云音乐',
+              'is_public_licensed': false,
+              'enabled': true,
+            },
+          ]);
+        }
+        if (path == '/api/library') return jsonResponse({'items': [], 'total': 0});
+        if (path == '/api/downloads') return jsonResponse({'items': []});
+        if (path == '/api/video/tools') return jsonResponse(videoToolsJson());
+        if (path == '/api/video/exports') return jsonResponse({'items': []});
+        if (path == '/api/settings') {
+          return jsonResponse({'download_dir': 'C:/dl', 'data_dir': 'C:/data'});
+        }
+        return jsonResponse(
+          {'error': {'code': 'NOT_FOUND', 'message': '接口不存在'}},
+          statusCode: 404,
+        );
+      }),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('本地服务已连接'), findsOneWidget);
+    expect(find.text('本地服务启动中…'), findsNothing);
+    expect(find.widgetWithText(FilterChip, '网易云音乐'), findsOneWidget);
+
+    // 设置页在启动期曾加载失败，就绪后自动重新加载
+    await tester.tap(find.text('设置').first);
+    await tester.pumpAndSettle();
+    expect(find.text('C:/dl'), findsOneWidget);
   });
 
   testWidgets('服务启动失败时展示错误与重试按钮', (tester) async {

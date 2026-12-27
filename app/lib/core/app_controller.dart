@@ -28,13 +28,14 @@ class AppController extends ChangeNotifier {
     LocalMusicScanner? musicScanner,
     this.autoStart = true,
     Duration downloadPollInterval = const Duration(milliseconds: 600),
+    Duration searchClientWaitTimeout = const Duration(seconds: 8),
   })  : sidecar = sidecar ?? SidecarManager(),
         folderOpener = folderOpener ?? const WindowsFolderOpener(),
         musicScanner = musicScanner ?? const IoLocalMusicScanner() {
     player = PlayerController(backend: audioBackend);
     player.streamUrlProvider = (trackId) => _client?.streamUrl(trackId);
     downloads = DownloadController(this, pollInterval: downloadPollInterval);
-    search = SearchController(this);
+    search = SearchController(this, clientWaitTimeout: searchClientWaitTimeout);
     library = LibraryController(this);
     local = LocalMusicController(this);
     video = VideoController(this, pollInterval: downloadPollInterval);

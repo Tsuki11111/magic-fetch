@@ -9,8 +9,6 @@ from abc import ABC, abstractmethod
 from typing import Any, Callable
 from urllib.parse import parse_qs, urlsplit
 
-import yt_dlp
-
 from magic_fetch.domain.errors import VideoError, VideoUnavailableError, VideoUrlError
 from magic_fetch.video.models import (
     BiliAudioStream,
@@ -31,6 +29,9 @@ _BV_ID_RE = re.compile(r"^BV[0-9A-Za-z]{10}$")
 
 
 def _default_extract(options: dict[str, Any], url: str) -> dict[str, Any]:
+    # 延迟导入：yt-dlp 导入耗时约 0.8s，只有真正解析视频时才需要，避免拖慢侧车/CLI 启动。
+    import yt_dlp
+
     with yt_dlp.YoutubeDL(options) as downloader:
         return downloader.extract_info(url, download=False)
 

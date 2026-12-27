@@ -18,6 +18,7 @@ from magic_fetch.domain.errors import (
     SourceTimeoutError,
 )
 from magic_fetch.domain.source import MusicSource
+from magic_fetch.tls import shared_ssl_context
 
 DEFAULT_USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -50,6 +51,7 @@ class HttpSource(MusicSource):
             follow_redirects=True,
             headers={"User-Agent": DEFAULT_USER_AGENT},
             transport=transport,
+            verify=shared_ssl_context(),
         )
         self._semaphore = asyncio.Semaphore(self.max_concurrency)
         self._interval_lock = asyncio.Lock()

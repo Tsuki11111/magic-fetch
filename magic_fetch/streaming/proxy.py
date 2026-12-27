@@ -16,6 +16,7 @@ from magic_fetch.service.errors import ApiError
 from magic_fetch.service.pending_tracks import PendingTrackStore
 from magic_fetch.sources.base import DEFAULT_USER_AGENT
 from magic_fetch.sources.registry import SourceRegistry
+from magic_fetch.tls import shared_ssl_context
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +51,7 @@ class StreamProxy:
             timeout=httpx.Timeout(30.0, connect=10.0),
             headers={"User-Agent": DEFAULT_USER_AGENT},
             transport=transport,
+            verify=shared_ssl_context(),
         )
 
     async def aclose(self) -> None:

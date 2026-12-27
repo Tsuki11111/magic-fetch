@@ -22,11 +22,16 @@ class _SettingsPageState extends State<SettingsPage> {
   bool _loading = true;
   bool _saving = false;
   bool _requested = false;
+  AppStatus? _lastStatus;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_requested) {
+    final status = context.read<AppController>().status;
+    final becameReady = status == AppStatus.ready && _lastStatus != AppStatus.ready;
+    _lastStatus = status;
+    // 启动期页面已构建但服务未就绪时，就绪后再加载一次。
+    if (!_requested || (becameReady && _settings == null && !_loading)) {
       _requested = true;
       unawaited(_load());
     }

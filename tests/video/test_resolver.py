@@ -365,3 +365,48 @@ async def test_resolve_target_single_entry_playlist_falls_back_to_single() -> No
     assert isinstance(result, ResolvedVideo)
     assert len(calls) == 2
     assert calls[1]["noplaylist"] is True
+
+
+def test_importing_resolver_does_not_load_yt_dlp() -> None:
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    code = (
+        "import sys; import magic_fetch.video.resolver; import magic_fetch.cli.main; "
+        "assert 'yt_dlp' not in sys.modules, 'import 阶段不应加载 yt_dlp'"
+    )
+    result = subprocess.run([sys.executable, "-c", code], cwd=root, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+
+
+def test_default_extract_imports_yt_dlp_on_demand(monkeypatch: pytest.MonkeyPatch) -> None:
+    import sys
+    import types
+
+    from magic_fetch.video import resolver
+
+    calls: dict[str, Any] = {}
+
+    class FakeYDL:
+        def __init__(self, options: dict[str, Any]) -> None:
+            calls["options"] = options
+
+        def __enter__(self) -> "FakeYDL":
+            return self
+
+        def __exit__(self, *exc_info: Any) -> bool:
+            return False
+
+        def extract_info(self, url: str, download: bool = False) -> dict[str, Any]:
+            calls["url"] = url
+            calls["download"] = download
+            return {"id": "BV1h7C1z6E3c"}
+
+    fake = types.ModuleType("yt_dlp")
+    fake.YoutubeDL = FakeYDL  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "yt_dlp", fake)
+
+    assert resolver._default_extract({"quiet": True}, "https://example.com/v") == {"id": "BV1h7C1z6E3c"}
+    assert calls == {"options": {"quiet": True}, "url": "https://example.com/v", "download": False}

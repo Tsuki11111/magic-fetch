@@ -13,6 +13,7 @@ import httpx
 
 from magic_fetch.domain.errors import VideoError, VideoUnavailableError
 from magic_fetch.sources.base import DEFAULT_USER_AGENT
+from magic_fetch.tls import shared_ssl_context
 from magic_fetch.video.models import BiliStream, ExportCancelled
 
 ALLOWED_MEDIA_HOST_SUFFIXES = (
@@ -64,6 +65,7 @@ class MediaStreamDownloader:
             timeout=httpx.Timeout(timeout, connect=10.0),
             headers={"User-Agent": DEFAULT_USER_AGENT},
             transport=transport,
+            verify=shared_ssl_context(),
         )
         self._chunk_size = chunk_size
         self._max_retries = max_retries

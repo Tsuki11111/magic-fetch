@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:magic_fetch_app/core/api_client.dart';
 import 'package:magic_fetch_app/core/app_controller.dart';
 import 'package:magic_fetch_app/core/models.dart';
 import 'package:magic_fetch_app/features/search/search_controller.dart';
@@ -57,11 +59,40 @@ void main() {
     expect(app.search.hasSearched, isTrue);
   });
 
-  test('服务未就绪时搜索给出提示', () async {
-    final app = AppController(autoStart: false, audioBackend: FakeAudioBackend());
+  test('服务未就绪时搜索等待超时后给出提示', () async {
+    final app = AppController(
+      autoStart: false,
+      audioBackend: FakeAudioBackend(),
+      searchClientWaitTimeout: const Duration(milliseconds: 10),
+    );
     addTearDown(app.dispose);
     await app.search.search('晴天');
     expect(app.search.error, contains('未就绪'));
+    expect(app.search.loading, isFalse);
+  });
+
+  test('启动期搜索会等待本地服务就绪后再执行', () async {
+    final app = AppController(autoStart: false, audioBackend: FakeAudioBackend());
+    addTearDown(app.dispose);
+
+    final pending = app.search.search('晴天');
+    expect(app.search.loading, isTrue);
+    expect(app.search.error, isNull);
+
+    app.attachClientForTest(
+      ApiClient(
+        baseUrl: testBaseUrl,
+        token: testToken,
+        httpClient: MockClient((request) async => jsonResponse({
+              'items': [trackJson(id: 1, title: '晴天')],
+              'failures': [],
+            })),
+      ),
+    );
+    await pending;
+    expect(app.search.error, isNull);
+    expect(app.search.loading, isFalse);
+    expect(app.search.items.single.title, '晴天');
   });
 
   test('applyLatestDownloads 更新结果行的下载状态', () async {

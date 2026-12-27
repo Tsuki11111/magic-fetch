@@ -10,6 +10,7 @@ import httpx
 
 from magic_fetch.domain.errors import VideoUrlError
 from magic_fetch.sources.base import DEFAULT_USER_AGENT
+from magic_fetch.tls import shared_ssl_context
 from magic_fetch.video.models import CollectionRef, VideoRef, VideoTarget
 
 _BV_RE = re.compile(r"^BV[0-9A-Za-z]{10}$")
@@ -155,6 +156,7 @@ class VideoUrlNormalizer:
             follow_redirects=False,
             headers={"User-Agent": DEFAULT_USER_AGENT},
             transport=transport,
+            verify=shared_ssl_context(),
         )
 
     async def aclose(self) -> None:
