@@ -82,6 +82,11 @@ class VideoService:
             ffprobe_available=status.ffprobe_available,
             ffmpeg_version=status.ffmpeg_version,
             message=status.message,
+            ffprobe_version=status.ffprobe_version,
+            ffmpeg_path=status.ffmpeg_path,
+            ffprobe_path=status.ffprobe_path,
+            ffmpeg_source=status.ffmpeg_source,
+            ffprobe_source=status.ffprobe_source,
         )
 
     async def aclose(self) -> None:

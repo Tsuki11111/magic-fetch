@@ -1,7 +1,7 @@
 name: magic_fetch_app
 description: "magic-fetch 桌面端：多源音乐搜索、在线试听、选择性下载与本地曲库。"
 publish_to: 'none'
-version: 0.1.0+1
+version: 1.7.0+1
 
 environment:
   sdk: ^3.14.0
@@ -14,6 +14,9 @@ dependencies:
   http: ^1.7.0
   material_ui: ^1.1.0
   provider: ^6.1.6
+  archive: ^4.8.3
+  crypto: ^3.0.8
+  ffi: ^2.2.0
 
 dev_dependencies:
   flutter_test:
@@ -22,3 +25,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/images/app_icon.png

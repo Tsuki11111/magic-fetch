@@ -365,7 +365,7 @@ async def _video(args: argparse.Namespace) -> int:
     repository.initialize()
     normalizer = VideoUrlNormalizer()
     resolver = YtDlpVideoResolver()
-    toolchain = SystemMediaToolchain()
+    toolchain = SystemMediaToolchain(data_dir=config.data_dir)
     downloader = MediaStreamDownloader()
     manager = VideoExportManager(repository, config, normalizer, resolver, toolchain, downloader)
     manager.start()

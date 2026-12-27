@@ -203,12 +203,24 @@ class VideoToolsDto {
     required this.ffmpegAvailable,
     required this.ffprobeAvailable,
     this.ffmpegVersion,
+    this.ffprobeVersion,
+    this.ffmpegPath,
+    this.ffprobePath,
+    this.ffmpegSource,
+    this.ffprobeSource,
     this.message,
   });
 
   final bool ffmpegAvailable;
   final bool ffprobeAvailable;
   final String? ffmpegVersion;
+  final String? ffprobeVersion;
+  final String? ffmpegPath;
+  final String? ffprobePath;
+
+  /// 工具来源：`managed`（托管下载）/ `env`（环境变量）/ `path`（系统 PATH）。
+  final String? ffmpegSource;
+  final String? ffprobeSource;
   final String? message;
 
   bool get ready => ffmpegAvailable && ffprobeAvailable;
@@ -217,6 +229,11 @@ class VideoToolsDto {
         ffmpegAvailable: (json['ffmpeg_available'] as bool?) ?? false,
         ffprobeAvailable: (json['ffprobe_available'] as bool?) ?? false,
         ffmpegVersion: json['ffmpeg_version'] as String?,
+        ffprobeVersion: json['ffprobe_version'] as String?,
+        ffmpegPath: json['ffmpeg_path'] as String?,
+        ffprobePath: json['ffprobe_path'] as String?,
+        ffmpegSource: json['ffmpeg_source'] as String?,
+        ffprobeSource: json['ffprobe_source'] as String?,
         message: json['message'] as String?,
       );
 }

@@ -4,6 +4,11 @@ import 'package:material_ui/material_ui.dart' hide SearchController;
 import 'package:provider/provider.dart';
 
 import 'core/app_controller.dart';
+import 'core/app_version.dart';
+import 'core/components/component_manager.dart';
+import 'core/components/component_manifest.dart';
+import 'core/window_chrome.dart';
+import 'features/components/component_dialogs.dart';
 import 'features/downloads/download_controller.dart';
 import 'features/library/library_controller.dart';
 import 'features/library/library_page.dart';
@@ -16,6 +21,7 @@ import 'features/search/search_page.dart';
 import 'features/settings/settings_page.dart';
 import 'features/video/video_controller.dart';
 import 'features/video/video_page.dart';
+import 'features/window/window_title_bar.dart';
 import 'theme/app_theme.dart';
 
 class MagicFetchApp extends StatelessWidget {
@@ -27,6 +33,7 @@ class MagicFetchApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider<AppController>.value(value: app),
+        ChangeNotifierProvider<ComponentManager>.value(value: app.components),
         ChangeNotifierProvider<SearchController>.value(value: app.search),
         ChangeNotifierProvider<LibraryController>.value(value: app.library),
         ChangeNotifierProvider<LocalMusicController>.value(value: app.local),
@@ -59,6 +66,12 @@ class _HomeShellState extends State<HomeShell> {
   int _index = 0;
   AppController? _app;
   AppStatus? _lastStatus;
+
+  @override
+  void initState() {
+    super.initState();
+    WindowChrome.attach();
+  }
 
   @override
   void didChangeDependencies() {
@@ -96,6 +109,19 @@ class _HomeShellState extends State<HomeShell> {
     });
   }
 
+  Future<void> _repairSidecarAfterFailure(
+    BuildContext context,
+    AppController app,
+  ) async {
+    final ok = await showComponentInstallDialog(
+      context,
+      manager: app.components,
+      componentId: ComponentId.sidecar,
+    );
+    if (!ok) return;
+    await app.restartSidecar();
+  }
+
   void _onSelect(int value) {
     final previous = _index;
     setState(() => _index = value);
@@ -121,17 +147,30 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppController>();
+    final p = AppPalette.of(context);
     if (app.status == AppStatus.failed) {
-      return _StatusScaffold(
-        child: _FailedView(
-          message: app.error ?? '本地服务启动失败',
-          logTail: app.logTail,
-          onRetry: () => app.restartSidecar(),
+      return Scaffold(
+        backgroundColor: p.bg,
+        body: Column(
+          children: [
+            const WindowTitleBar(),
+            Expanded(
+              child: _StatusScaffold(
+                child: _FailedView(
+                  message: app.error ?? '本地服务启动失败',
+                  logTail: app.logTail,
+                  onRetry: () => app.restartSidecar(),
+                  onRepairSidecar: app.components.hasSpec(ComponentId.sidecar)
+                      ? () => _repairSidecarAfterFailure(context, app)
+                      : null,
+                ),
+              ),
+            ),
+          ],
         ),
       );
     }
     // 本地服务启动中也不再整屏等待：直接展示主界面，侧栏提示「启动中」，就绪后自动刷新数据。
-    final p = AppPalette.of(context);
     return Scaffold(
       backgroundColor: p.bg,
       body: Row(
@@ -144,6 +183,7 @@ class _HomeShellState extends State<HomeShell> {
           Expanded(
             child: Column(
               children: [
+                const WindowTitleBar(),
                 if (app.status == AppStatus.disconnected)
                   _DisconnectedBanner(
                     message: app.error ?? '本地服务已断开',
@@ -228,46 +268,51 @@ class AppSidebar extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Row(
-              children: [
-                const _BrandMark(size: 34),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        'magic·fetch',
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 16.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.2,
-                          color: p.ink,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onPanStart: (_) => WindowChrome.startDragging(),
+              onDoubleTap: () => WindowChrome.toggleMaximize(),
+              child: Row(
+                children: [
+                  const _BrandMark(size: 34),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'magic·fetch',
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.2,
+                            color: p.ink,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: p.pinkSoft3,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    'v1.6',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: p.pinkText,
-                      height: 1.3,
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: p.pinkSoft3,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      'v$appVersion',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: p.pinkText,
+                        height: 1.3,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 22),
@@ -308,7 +353,7 @@ class AppSidebar extends StatelessWidget {
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  '127.0.0.1 · sidecar · v1.6',
+                  '127.0.0.1 · sidecar · v$appVersion',
                   style: TextStyle(fontFamily: 'Consolas', fontSize: 11, color: p.ink3),
                 ),
               ],
@@ -382,15 +427,12 @@ class _BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = AppPalette.of(context);
-    return Container(
+    return Image.asset(
+      'assets/images/app_icon.png',
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        color: p.blue,
-        borderRadius: BorderRadius.circular(size * 0.29),
-      ),
-      child: Icon(Icons.graphic_eq_rounded, color: Colors.white, size: size * 0.52),
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.medium,
     );
   }
 }
@@ -402,10 +444,8 @@ class _StatusScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(
-        child: Padding(padding: const EdgeInsets.all(24), child: child),
-      ),
+    return Center(
+      child: Padding(padding: const EdgeInsets.all(24), child: child),
     );
   }
 }
@@ -447,11 +487,13 @@ class _FailedView extends StatelessWidget {
     required this.message,
     required this.logTail,
     required this.onRetry,
+    this.onRepairSidecar,
   });
 
   final String message;
   final List<String> logTail;
   final VoidCallback onRetry;
+  final VoidCallback? onRepairSidecar;
 
   @override
   Widget build(BuildContext context) {
@@ -494,10 +536,23 @@ class _FailedView extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: onRetry,
-            icon: const Icon(Icons.refresh_rounded, size: 18),
-            label: const Text('重试'),
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            alignment: WrapAlignment.center,
+            children: [
+              if (onRepairSidecar != null)
+                OutlinedButton.icon(
+                  onPressed: onRepairSidecar,
+                  icon: const Icon(Icons.download_rounded, size: 18),
+                  label: const Text('重新下载 sidecar'),
+                ),
+              FilledButton.icon(
+                onPressed: onRetry,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('重试'),
+              ),
+            ],
           ),
         ],
       ),

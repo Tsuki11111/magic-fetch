@@ -301,4 +301,33 @@ void main() {
     expect(failed.isActive, isFalse);
     expect(failed.error, '视频不存在或已失效');
   });
+
+  test('VideoToolsDto 解析可选路径/来源/ffprobe 版本字段', () {
+    final tools = VideoToolsDto.fromJson({
+      'ffmpeg_available': true,
+      'ffprobe_available': true,
+      'ffmpeg_version': 'ffmpeg version N-129410',
+      'ffprobe_version': 'ffprobe version N-129410',
+      'ffmpeg_path': 'C:\\tools\\ffmpeg.exe',
+      'ffprobe_path': 'C:\\tools\\ffprobe.exe',
+      'ffmpeg_source': 'managed',
+      'ffprobe_source': 'managed',
+    });
+    expect(tools.ready, isTrue);
+    expect(tools.ffmpegVersion, 'ffmpeg version N-129410');
+    expect(tools.ffprobeVersion, 'ffprobe version N-129410');
+    expect(tools.ffmpegPath, 'C:\\tools\\ffmpeg.exe');
+    expect(tools.ffprobePath, 'C:\\tools\\ffprobe.exe');
+    expect(tools.ffmpegSource, 'managed');
+    expect(tools.ffprobeSource, 'managed');
+
+    final minimal = VideoToolsDto.fromJson({
+      'ffmpeg_available': false,
+      'ffprobe_available': false,
+    });
+    expect(minimal.ready, isFalse);
+    expect(minimal.ffprobeVersion, isNull);
+    expect(minimal.ffmpegPath, isNull);
+    expect(minimal.ffmpegSource, isNull);
+  });
 }

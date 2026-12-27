@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:magic_fetch_app/core/audio_backend.dart';
 import 'package:magic_fetch_app/core/folder_opener.dart';
 import 'package:magic_fetch_app/core/local_music_scanner.dart';
+import 'package:magic_fetch_app/core/sidecar_manager.dart';
 
 class FakeAudioBackend implements AudioBackend {
   final StreamController<void> _complete = StreamController<void>.broadcast();
@@ -120,4 +122,98 @@ class FakeLocalMusicScanner implements LocalMusicScanner {
     if (error != null) throw error!;
     return files;
   }
+}
+
+
+/// 不启动真实进程的 sidecar 替身：记录 start/stop/restart 调用，可模拟启动失败。
+class FakeSidecarManager extends ChangeNotifier implements SidecarManager {
+  FakeSidecarManager({
+    this.version,
+    this.failStart = false,
+    this.dataDir = '',
+  });
+
+  String? version;
+  bool failStart;
+
+  @override
+  final String dataDir;
+  final List<String> events = [];
+
+  SidecarStatus _status = SidecarStatus.starting;
+  String? _error;
+  String? _baseUrl;
+  String? _token;
+
+  @override
+  SidecarStatus get status => _status;
+
+  @override
+  String? get baseUrl => _baseUrl;
+
+  @override
+  String? get token => _token;
+
+  @override
+  String? get error => _error;
+
+  @override
+  List<String> get logTail => _error == null ? const [] : ['sidecar log line'];
+
+  @override
+  Duration get readyTimeout => const Duration(seconds: 1);
+
+  @override
+  Duration get healthInterval => const Duration(seconds: 5);
+
+  @override
+  int get maxPortRetries => 1;
+
+  @override
+  int get maxAutoRestarts => 0;
+
+  void _finishStart() {
+    if (failStart) {
+      _status = SidecarStatus.failed;
+      _error = '模拟启动失败';
+      _baseUrl = null;
+      _token = null;
+    } else {
+      _status = SidecarStatus.ready;
+      _error = null;
+      _baseUrl = 'http://127.0.0.1:18080';
+      _token = 'fake-token';
+    }
+    notifyListeners();
+  }
+
+  @override
+  Future<void> start() async {
+    events.add('start');
+    _status = SidecarStatus.starting;
+    notifyListeners();
+    _finishStart();
+  }
+
+  @override
+  Future<void> stop() async {
+    events.add('stop');
+    _status = SidecarStatus.starting;
+    _baseUrl = null;
+    _token = null;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> restart() async {
+    events.add('restart');
+    _status = SidecarStatus.starting;
+    _baseUrl = null;
+    _token = null;
+    notifyListeners();
+    _finishStart();
+  }
+
+  @override
+  Future<String?> fetchVersion() async => version;
 }

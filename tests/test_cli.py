@@ -223,7 +223,7 @@ def test_video_command_waits_for_export_and_prints_path(tmp_path: Path, capsys, 
     monkeypatch.setattr("magic_fetch.cli.main.VideoExportManager", FakeManager)
     monkeypatch.setattr("magic_fetch.cli.main.VideoUrlNormalizer", FakeNormalizer)
     monkeypatch.setattr("magic_fetch.cli.main.YtDlpVideoResolver", lambda: object())
-    monkeypatch.setattr("magic_fetch.cli.main.SystemMediaToolchain", lambda: object())
+    monkeypatch.setattr("magic_fetch.cli.main.SystemMediaToolchain", lambda **kwargs: object())
     monkeypatch.setattr("magic_fetch.cli.main.MediaStreamDownloader", lambda: object())
 
     code = main(["--data-dir", str(tmp_path), "video", "BV1h7C1z6E3c"])
@@ -240,7 +240,7 @@ def _patch_video_command(monkeypatch, normalizer_cls, manager_cls) -> None:
     monkeypatch.setattr("magic_fetch.cli.main.VideoExportManager", manager_cls)
     monkeypatch.setattr("magic_fetch.cli.main.VideoUrlNormalizer", normalizer_cls)
     monkeypatch.setattr("magic_fetch.cli.main.YtDlpVideoResolver", lambda: object())
-    monkeypatch.setattr("magic_fetch.cli.main.SystemMediaToolchain", lambda: object())
+    monkeypatch.setattr("magic_fetch.cli.main.SystemMediaToolchain", lambda **kwargs: object())
     monkeypatch.setattr("magic_fetch.cli.main.MediaStreamDownloader", lambda: object())
 
 

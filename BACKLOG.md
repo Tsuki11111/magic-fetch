@@ -2,7 +2,14 @@
 
 ## 当前状态
 
-- 阶段：**M1–M7 + v1.1 视频音频导出 + v1.3 + v1.4 + 播放卡顿修复 + 单实例 + 白名单修复 + 视频页定位 + 风控提示 + v1.5 B 站视频 MP4 导出与多 P/合集批量 + 视频导出记录删除/清理 + 「曲库」更名「历史」 + 简约蓝白粉 UI 改版 + v1.6 在线试听历史/清空历史/搜索不落库/搜索页下载交互 + magic-fetch 更名与头像图标 + 仓库/代码包彻底更名 + v1.6.2 搜索页已下载本地目录按钮 + 启动提速 + QQ 音乐搜索接口迁移 已完成**（2026-12-27；Python 端 251 项测试、Flutter 101 项测试通过，`flutter analyze` 0 问题；一键打包产出 `dist/magic-fetch-windows-x64.zip` 约 34.7MB（36,339,228 字节），已覆盖部署 `D:\MusicFetch` 并启动验证）
+- v1.7 运行环境自助下载与修复已完成（2026-12-27；需求 `docs/requirements.md` §5.15、AC-18～AC-22，设计 `docs/design/0005-runtime-components-download.md` 方案 A）：
+  - 版本号统一 `1.7.0`：`pyproject.toml`、`magic_fetch/__init__.py`、`app/pubspec.yaml`（`1.7.0+1`）、`app/lib/core/app_version.dart`；侧栏徽标/状态改读 `appVersion`，`tests/test_version.py` 与构建脚本校验四处一致；
+  - Python：`SystemMediaToolchain(data_dir=...)` 每次动态解析（显式/环境变量 → `<data_dir>/runtime.json` 的 `managed_ffmpeg/managed_ffprobe` → PATH），`/api/video/tools` 新增 `ffmpeg_source/ffprobe_source/ffmpeg_path/ffprobe_path/ffprobe_version`；`runtime.json` 损坏时忽略；
+  - Flutter core（`app/lib/core/components/`）：`ComponentSpec`/`ComponentManifest`（URL 白名单仅 https + 回环 http、镜像前缀校验与拼接）、`RuntimeConfigStore`、`ComponentDownloader`（流式下载 + sha256 + 大小上限 + 重试/换源/取消）、`ComponentInstaller`（后台 isolate、`archive` 校验解压、成员白名单/路径穿越/符号链接/大小上限、原子替换与回滚、ffmpeg 冒烟）、`ComponentManager`（安装/校验/删除/同盘与跨盘迁移/自定义目录校验（固定盘、空间、可写、空目录或标记）/镜像设置/日志 `<data_dir>/logs/components.log`）；新增直接依赖 `archive`、`crypto`、`ffi`；
+  - Flutter UI：设置页「运行环境」区（组件安装目录更改/默认与自定义标记、ffmpeg 套件与 sidecar 本地服务状态/下载/重新校验/重新安装/删除/在本地目录打开、来源与许可证说明、下载镜像设置）；确认/进度/结果弹窗（下载中可取消、失败可重试）；视频页 ffmpeg 缺失横幅新增「下载 ffmpeg」；启动失败页新增「重新下载 sidecar」并重启服务；`AppController.repairSidecar()`、ffmpeg 安装后自动刷新视频工具状态、`SidecarManager.fetchVersion()` 以 `/api/health` 版本判 sidecar 是否失配；
+  - 发布侧：`scripts/build_components.py`（抽取重打包 ffmpeg 三文件、打包 sidecar 修复包、计算大小/SHA-256、生成 `app/lib/core/components/component_manifest.g.dart`）与 `scripts/build_components.ps1`（UTF-8 BOM，锁上游 `BtbN/FFmpeg-Builds autobuild-2026-11-30-12-45` / `ffmpeg-N-129410-g7deb6639f9-win64-gpl.zip`，缓存校验复用，重试下载，四处版本校验）；`scripts/build_windows.ps1` 在 PyInstaller 后、Flutter 构建前调用它；
+  - 验证：Python 256 项 pytest 通过；Flutter 167 项测试通过（新增清单/下载器/安装器/管理器/配置/弹窗/运行环境区/控制器 66 项）、`flutter analyze` 0 问题；真实回环 E2E（真 ffmpeg 包 135,627,987 字节 + 真 sidecar 包 23,910,286 字节）：下载→校验→解压→真实 ffmpeg 冒烟→`runtime.json`/凭据/标记→重启识别→深度校验→非空目录拒绝→跨盘迁移 C:→D:→sidecar 安装/目录缺失重装/真实启动→`/api/health` version 1.7.0→`/api/video/tools` 返回 `ffmpeg_source=managed` 且路径指向迁移后托管 ffmpeg；截断包被拒「校验失败：文件不完整或已损坏」且无 `.part` 残留；`build_windows.ps1` 一键打包产出 `dist/magic-fetch-windows-x64.zip`（36,642,202 字节）并覆盖部署 `D:\MusicFetch`（74 个文件），启动后新进程正常、`/api/health` 返回 1.7.0、设置页「运行环境」区实机显示正确。
+- 阶段：**M1–M7 + v1.1 + v1.3 + v1.4 + 播放卡顿修复 + 单实例 + 白名单修复 + 视频页定位 + 风控提示 + v1.5 MP4 导出/批量 + 视频导出记录删除/清理 + 「曲库」更名「历史」 + 简约蓝白粉 UI 改版 + v1.6 播放历史/搜索会话 + magic-fetch 更名/图标/仓库更名 + v1.6.2 + 启动提速 + QQ 音乐搜索接口迁移 + v1.7 运行环境自助下载与修复 已完成**（2026-12-27；当前 Python 端 256 项测试、Flutter 167 项测试通过，`flutter analyze` 0 问题；一键打包产出 `dist/magic-fetch-windows-x64.zip` 约 34.9MB（36,642,202 字节），已覆盖部署 `D:\MusicFetch` 并启动验证；另有 `dist/magic-fetch-ffmpeg-windows-x64-N-129410-g7deb6639f9.zip` 约 129.3MB 与 `dist/magic-fetch-server-windows-x64-1.7.0.zip` 约 22.8MB 待随 v1.7.0 Release 上传）
 - QQ 音乐搜索超时修复已完成（2026-12-27）：根因是适配器使用的旧搜索接口 `c.y.qq.com/soso/fcgi-bin/client_search_cp` 已被 QQ 下线（固定返回 HTTP 500 空响应，慢节点 5.7s，叠加 `HttpSource` 5xx 重试与 `SearchService` 每源 8s 超时才表现为「QQ 音乐 搜索超时」）。`magic_fetch/sources/qqmusic.py` 改为多路由：主用 `https://shc.y.qq.com/soso/fcgi-bin/client_search_cp`（Web 侧同路径接口，返回结构与旧接口一致，`pay.payplay == 0` 免费判定不变）；失败回退 `POST https://u.y.qq.com` / `https://u6.y.qq.com` `/cgi-bin/musicu.fcg`（`music.search.SearchCgiService` / `DoSearchForQQMusicDesktop`，字段 `mid/name/album{name,mid}/pay.pay_play` 先规范成旧接口形状再复用 `_to_track`；`req.code=2001` 或 `code=0` 但 `is_filter` 非 0 的假空结果视为被限流，换下一路由）；记住上次成功的路由，下次优先使用。验证：Python 251 项 pytest 通过（`tests/sources/test_qqmusic.py` 更新 URL 断言并新增 4 项：旧接口 500 回退网关字段映射、u.y 2001 回退 u6 并记住路由、假空 `is_filter=-2` 视为限流、所有路由被限流时报「QQ 音乐搜索被限流，请稍后重试」）；真实网络实测 `QQMusicSource.search` 三个关键词各 1–2s 返回 5 首；重新构建 sidecar（Flutter Release 复用 12-27 12:20 构建）重建 zip，冻结 sidecar CLI 搜索与部署后 sidecar `GET /api/search?q=晴天&limit=5&sources=qqmusic` 200（1.8s、5 条、failures 空、免费判定正确）；覆盖部署 `D:\MusicFetch` 并启动（新进程与 sidecar 日志正常）。
 - 启动提速（服务端 + 界面）已完成（2026-12-27）：
   - 服务端：新增 `magic_fetch/tls.py` 的 `shared_ssl_context()`（进程级缓存 SSLContext），7 个音源、流代理、下载管理、视频下载器、视频链接规范化的默认 `httpx.AsyncClient` 全部传 `verify=shared_ssl_context()`（原来每个客户端各自加载 CA 证书约 0.3s，共 11 个约 3s）；`video/resolver.py` 的 `yt_dlp` 改为在 `_default_extract` 内延迟导入（省约 0.5–0.8s）；`venv` 内 `create_app()` 3.18s→0.42s；打包版 sidecar 启动到 `/api/health` 200 实测 4.19s→1.46–2.05s。
@@ -44,6 +51,7 @@
 
 ## 待办（P1）
 
+- [ ] v1.7.0 发版：创建 GitHub Release `v1.7.0` 并上传 `magic-fetch-windows-x64.zip`、`magic-fetch-ffmpeg-windows-x64-N-129410-g7deb6639f9.zip`、`magic-fetch-server-windows-x64-1.7.0.zip`；发版后用 `gh release download` 抽样核对三个资产的 SHA-256 与 `app/lib/core/components/component_manifest.g.dart` 一致，并用真实 GitHub Release 资产走一次应用内下载验证
 - [ ] M8（P1）：外部插件目录
 - [ ] P1 候选：Jamendo（需 `client_id`）、歌单/收藏、封面/歌词、音质偏好、Python lint/类型检查
 - [ ] 接口测试用例导入 Apifox（M3 契约已稳定）
@@ -57,7 +65,7 @@
 - ccMixter CDN 实测约 13KB/s，下载大文件耗时较长；搜索偶发超时会在界面顶部提示「部分音源暂不可用」。
 - **Flutter 启动 sidecar 后必须持续消费子进程 stdout/stderr**：`Process.start` 默认接管道，不读取的话 sidecar 写日志（httpx 每次请求一条 INFO）很快把管道写满并阻塞事件循环，表现为搜索后健康检查超时、应用自动重启 sidecar。已在 `SidecarManager._attachOutputDrain` 修复并保留控制台尾部作失败日志兜底。
 - **路径含中文时 Flutter Windows 构建失败**：`scripts/build_windows.ps1` 自动把 `app/` 复制到 `%TEMP%\magic-fetch-build\app` 构建后拷回；PowerShell 5.1 要求脚本带 UTF-8 BOM 才能正确显示中文提示。
-- 视频导出依赖系统 ffmpeg/ffprobe（`MAGIC_FETCH_FFMPEG`/`MAGIC_FETCH_FFPROBE` 可覆盖路径），不随绿色包分发；缺失时「视频」页横幅提示并禁用导出。
+- v1.7 起 ffmpeg 套件由用户在应用内「设置 > 运行环境」或视频页横幅触发下载（GitHub Release 资产，不内嵌绿色包）；解析优先级为 `MAGIC_FETCH_FFMPEG`/`MAGIC_FETCH_FFPROBE`（兼容旧 `MUSIC_FETCH_*`）> `<data_dir>/runtime.json` 托管路径 > 系统 PATH。都没有时「视频」页横幅提示（可点「下载 ffmpeg」）并禁用导出。内置清单 `component_manifest.g.dart` 的 URL/SHA-256/大小由 `scripts/build_components.ps1` 生成，发版上传资产后必须与其一致；上游 BtbN 包锁定 tag/SHA-256（205,975,192 字节），本机直连 GitHub Release 仅约 10KB/s，缓存文件放在 `dist/components/cache/`（已 gitignore）。sidecar 修复包随应用版本重建（当前 1.7.0）。
 - yt-dlp 固定在 `2026.12.12`：接口/格式字段随版本可能变化，升级需回归 `tests/video/test_resolver.py`；B 站风控（`v_voucher`/412/`-352`）会解析失败，只提示中文原因不绕过。
 - 加入 yt-dlp 后 sidecar 约 38MB、绿色包约 34MB（比 M7 约 +4MB）；`packaging/server.spec` 必须保留 `collect_submodules("yt_dlp")`。
 

@@ -97,6 +97,11 @@ class VideoToolsDTO(BaseModel):
     ffprobe_available: bool
     ffmpeg_version: str | None = None
     message: str | None = None
+    ffprobe_version: str | None = None
+    ffmpeg_path: str | None = None
+    ffprobe_path: str | None = None
+    ffmpeg_source: str | None = None
+    ffprobe_source: str | None = None
 
 
 class VideoResolveRequest(BaseModel):

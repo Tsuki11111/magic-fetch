@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
@@ -13,6 +14,8 @@ import '../features/search/search_controller.dart';
 import '../features/video/video_controller.dart';
 import 'api_client.dart';
 import 'audio_backend.dart';
+import 'components/component_manager.dart';
+import 'components/component_manifest.dart';
 import 'folder_opener.dart';
 import 'local_music_scanner.dart';
 import 'models.dart';
@@ -26,6 +29,7 @@ class AppController extends ChangeNotifier {
     AudioBackend? audioBackend,
     FolderOpener? folderOpener,
     LocalMusicScanner? musicScanner,
+    ComponentManager? components,
     this.autoStart = true,
     Duration downloadPollInterval = const Duration(milliseconds: 600),
     Duration searchClientWaitTimeout = const Duration(seconds: 8),
@@ -39,6 +43,15 @@ class AppController extends ChangeNotifier {
     library = LibraryController(this);
     local = LocalMusicController(this);
     video = VideoController(this, pollInterval: downloadPollInterval);
+    this.components =
+        components ??
+        ComponentManager(
+          dataDir: this.sidecar.dataDir,
+          appDir: File(Platform.resolvedExecutable).parent.path,
+          folderOpener: this.folderOpener,
+          sidecarVersionProvider: () => this.sidecar.fetchVersion(),
+        );
+    this.components.onChanged = _onComponentChanged;
     downloads.onSettled = _handleDownloadsSettled;
     this.sidecar.addListener(_onSidecarChanged);
   }
@@ -47,6 +60,7 @@ class AppController extends ChangeNotifier {
   final FolderOpener folderOpener;
   final LocalMusicScanner musicScanner;
   final bool autoStart;
+  late final ComponentManager components;
   late final PlayerController player;
   late final DownloadController downloads;
   late final SearchController search;
@@ -81,8 +95,19 @@ class AppController extends ChangeNotifier {
   List<String> get logTail => sidecar.logTail;
 
   Future<void> start() async {
+    try {
+      await components.init();
+    } on Exception {
+      // 组件状态检测失败不影响应用启动
+    }
     if (autoStart) {
       await sidecar.start();
+    }
+  }
+
+  void _onComponentChanged(String id) {
+    if (id == ComponentId.ffmpeg && _client != null) {
+      unawaited(video.loadTools());
     }
   }
 
@@ -99,12 +124,28 @@ class AppController extends ChangeNotifier {
         _client = ApiClient(baseUrl: sidecar.baseUrl!, token: sidecar.token!);
         _injectedClient = false;
       }
+      if (!_disposed) unawaited(components.refreshSidecar());
     }
     if (!_disposed) notifyListeners();
   }
 
   Future<void> restartSidecar() async {
     await sidecar.restart();
+  }
+
+  /// 修复 sidecar：停止当前进程 → 下载安装修复包 → 重新启动本地服务。
+  ///
+  /// 安装失败时仍会尝试重新启动旧 sidecar；返回是否安装成功。
+  Future<bool> repairSidecar() async {
+    await sidecar.stop();
+    var ok = false;
+    try {
+      ok = await components.install(ComponentId.sidecar);
+    } on Exception {
+      ok = false;
+    }
+    await sidecar.start();
+    return ok;
   }
 
   Future<void> loadSources() async {
@@ -166,6 +207,8 @@ class AppController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     sidecar.removeListener(_onSidecarChanged);
+    components.onChanged = null;
+    components.dispose();
     downloads.onSettled = null;
     downloads.dispose();
     player.dispose();

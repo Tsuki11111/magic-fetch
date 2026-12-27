@@ -6,13 +6,13 @@
 
 ## 下载安装（Windows 一键绿色包）
 
-本仓库的 [Releases](https://github.com/Tsuki11111/magic-fetch/releases/latest) 页面提供可直接运行的绿色包 `magic-fetch-windows-x64.zip`（约 35.3 MB）：
+本仓库的 [Releases](https://github.com/Tsuki11111/magic-fetch/releases/latest) 页面提供可直接运行的绿色包 `magic-fetch-windows-x64.zip`（约 34.9 MB）：
 
 1. 下载并解压到任意目录（建议使用不含中文或空格的英文路径）。
 2. 双击 `magic-fetch.exe` 即可运行，无需安装 Python 或其他依赖。
 3. 应用会自动启动随包的本地服务（仅监听 `127.0.0.1`），数据保存在 `%LOCALAPPDATA%\magic-fetch`（首次启动会自动迁移旧版 `%LOCALAPPDATA%\music-fetch` 中的历史与设置）。
 
-系统要求：Windows 10 / 11 x64；B 站音频/视频导出需要系统已安装 `ffmpeg` 与 `ffprobe` 并加入 `PATH`（绿色包不内置 ffmpeg）。
+系统要求：Windows 10 / 11 x64。B 站音频/视频导出需要 `ffmpeg` 与 `ffprobe`：可在应用内「设置 > 运行环境」一键下载（来自本仓库 GitHub Release 的 ffmpeg 套件，自动校验 SHA-256，可改安装目录/迁移，不内嵌在绿色包里），也可使用系统已安装并加入 `PATH` 的版本。
 
 ### 快速使用
 
@@ -21,6 +21,7 @@
 - 「历史」页只保留在线试听过的曲目（按最近试听倒序），支持筛选、打开本地目录、删除本地文件；右上角「清空历史」会清空试听记录并清理未下载且无下载记录的曲目数据，不会删除本地文件与下载记录。
 - 「视频」页粘贴链接后点击「解析」：单条视频可「导出 m4a」或「导出 mp4」；多 P 投稿可「导出 m4a（P1）」或「导出全部 MP4 (N)」；公开合集链接只支持「导出全部 MP4 (N)」。
 - 支持链接：`https://www.bilibili.com/video/BV...`（可带 `?p=N`）、`BV号`、`av号`、`b23.tv` 短链；合集链接 `https://space.bilibili.com/{mid}/lists/{sid}?type=season` 或 `https://space.bilibili.com/{mid}/channel/collectiondetail?sid={sid}`。
+- 「设置 > 运行环境」可查看/下载 ffmpeg 套件与 sidecar 本地服务修复包、更改并迁移组件安装目录、重新校验/删除组件、设置下载镜像前缀；本地服务启动失败时失败页提供「重新下载 sidecar」。
 - 不支持：VIP/付费/充电/登录可见内容、风控校验内容、UP 主空间批量、系列、收藏夹、直播、番剧等。
 
 ## 功能
@@ -35,8 +36,8 @@
   - **m4a 音频**：把视频里的 AAC 音轨无损封装为纯音频 `.m4a`（不重编码、不含视频流），文件名 `UP主 - 标题 [B站].m4a`；`?p=N` 指定分 P，多 P 链接不带 `?p=` 时导出 P1。
   - **mp4 视频**：自动选择匿名可得最高画质（同分辨率 AVC/H.264 优先，无 AVC 回退 HEVC，忽略 AV1），视频流 + AAC 音轨经 ffmpeg 无损合并为 `.mp4`（`faststart`，写 title/artist 元数据），ffprobe 校验含 H.264/HEVC 视频流 + AAC 音轨且时长一致。
   - **多 P / 合集批量**：从「视频」页一键导出全部 P/合集条目为 MP4（单次最多 50 项，串行处理、逐条进度、可整批取消，已导出文件自动复用）；不支持 UP 主空间、系列、收藏夹等批量抓取。
-  - 需要 ffmpeg/ffprobe（见下方依赖）；VIP/付费/充电/登录可见/风控校验内容一律不支持，不做任何绕过。已完成且有本地文件的导出记录支持在本地目录打开定位与删除文件；导出记录支持单条删除（文件仍在时可选择「仅删记录」或「一起删除」本地文件，进行中任务会先取消）以及「清理记录」一键清理失败、已取消和无本地文件的记录（不删除本地文件）。
-- **设置**：下载目录选择与打开本地目录、数据目录展示与打开本地目录、音源启停、免责声明。
+  - 需要 ffmpeg/ffprobe（应用内「设置 > 运行环境」可下载，或使用系统 `PATH`；见下方依赖）；VIP/付费/充电/登录可见/风控校验内容一律不支持，不做任何绕过。已完成且有本地文件的导出记录支持在本地目录打开定位与删除文件；导出记录支持单条删除（文件仍在时可选择「仅删记录」或「一起删除」本地文件，进行中任务会先取消）以及「清理记录」一键清理失败、已取消和无本地文件的记录（不删除本地文件）。
+- **设置**：下载目录选择与打开本地目录、数据目录展示与打开本地目录、运行环境（组件安装目录、ffmpeg 套件、sidecar 本地服务、下载镜像）、音源启停、免责声明。
 - **单窗口运行**：同一时间只允许运行一个应用窗口；重复启动会激活已有窗口（最小化时会恢复），不会多开窗口或重复拉起后台服务。
 
 ## 目录结构
@@ -54,11 +55,12 @@ magic-fetch/
     cli/                  命令行入口（serve / search / download / video / sources / init-db）
   tests/                  pytest 测试（适配器用 mock，不访问真实站点）
   app/                    Flutter Windows 应用
-    lib/core/             ApiClient、模型、SidecarManager、AudioBackend、AppController
-    lib/features/         search / library / local / downloads / player / video / settings
+    lib/core/             ApiClient、模型、SidecarManager、AudioBackend、FolderOpener、AppController、components/（运行环境组件管理）
+    lib/features/         search / library / local / downloads / player / video / components / settings
     test/                 单元与组件测试（MockClient + FakeAudioBackend）
   packaging/server.spec   PyInstaller 配置（onedir + windowed）
-  scripts/build_windows.ps1  打包脚本
+  scripts/build_windows.ps1  一键打包脚本
+  scripts/build_components.ps1 (+ .py)  组件包（ffmpeg 套件 / sidecar 修复包）构建与内置清单生成
   docs/                   需求、设计、ADR、架构说明
 ```
 
@@ -78,7 +80,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m magic_fetch serve --port 8765 --token <token>
 ```
 
-B 站导出需要系统安装 `ffmpeg` 与 `ffprobe` 并在 `PATH` 中（或用环境变量 `MAGIC_FETCH_FFMPEG` / `MAGIC_FETCH_FFPROBE` 指定可执行文件路径）；未检测到 ffmpeg 时「视频」页会给出提示并禁用导出。ffmpeg 不随绿色包分发。
+B 站导出需要 `ffmpeg` 与 `ffprobe`：解析优先级为环境变量 `MAGIC_FETCH_FFMPEG` / `MAGIC_FETCH_FFPROBE` > 数据目录 `runtime.json` 中记录的托管路径（应用内下载的 ffmpeg 套件）> 系统 `PATH`；未检测到 ffmpeg 时「视频」页会给出提示并禁用导出。ffmpeg 不随绿色包分发。
 
 本地服务默认只监听 `127.0.0.1`，除 `/api/health` 外都需要 `X-Magic-Fetch-Token`（流接口也接受 `?token=`）。数据目录默认 `%LOCALAPPDATA%\magic-fetch`（首次启动会把旧 `%LOCALAPPDATA%\music-fetch` 迁移过来），可用 `--data-dir` 或环境变量 `MAGIC_FETCH_DATA_DIR` 覆盖。
 
@@ -112,7 +114,9 @@ flutter run -d windows
 powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1
 ```
 
-脚本依次执行：PyInstaller 构建 `dist\magic-fetch-server\` → `flutter build windows --release` → 把 sidecar 复制到 `app\build\windows\x64\runner\Release\sidecar\` → 压缩为 `dist\magic-fetch-windows-x64.zip`。
+脚本依次执行：PyInstaller 构建 `dist\magic-fetch-server\` → `scripts/build_components.ps1` 生成 `dist\magic-fetch-ffmpeg-windows-x64-<ffmpeg版本>.zip`、`dist\magic-fetch-server-windows-x64-<Version>.zip` 与内置清单 `app\lib\core\components\component_manifest.g.dart`（首次会下载约 205MB 的上游 ffmpeg 压缩包到 `dist\components\cache\`，校验哈希后复用）→ `flutter build windows --release` → 把 sidecar 复制到 `app\build\windows\x64\runner\Release\sidecar\` → 压缩为 `dist\magic-fetch-windows-x64.zip`。
+
+发版时同一个 GitHub Release（`v<Version>`）需上传三个资产：`magic-fetch-windows-x64.zip`（绿色包）、`magic-fetch-ffmpeg-windows-x64-<ffmpeg版本>.zip`（ffmpeg 套件）、`magic-fetch-server-windows-x64-<Version>.zip`（sidecar 修复包）；内置清单里的 SHA-256 必须与实际上传资产一致。
 
 用户侧：解压后双击 `magic-fetch.exe`，应用会自动探测空闲端口、拉起 `sidecar\magic-fetch-server.exe` 并做健康检查；退出时结束子进程。数据写入 `%LOCALAPPDATA%\magic-fetch`（`music.db`、`downloads\`、`logs\sidecar.log`），应用目录可只读。
 
@@ -136,6 +140,8 @@ powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1
 - [docs/design/0001-mvp-architecture.md](docs/design/0001-mvp-architecture.md)：架构与接口设计（含各平台实测口径）
 - [docs/design/0002-bilibili-audio-export.md](docs/design/0002-bilibili-audio-export.md)：B 站视频音频导出设计
 - [docs/design/0003-bilibili-video-mp4-export.md](docs/design/0003-bilibili-video-mp4-export.md)：B 站视频 MP4 导出与多 P/合集批量设计
+- [docs/design/0004-play-history-and-search-session.md](docs/design/0004-play-history-and-search-session.md)：播放历史与搜索会话设计
+- [docs/design/0005-runtime-components-download.md](docs/design/0005-runtime-components-download.md)：运行环境组件下载与修复设计
 - [docs/adr/0001-python-sidecar-http.md](docs/adr/0001-python-sidecar-http.md)：架构决策记录
 - [docs/architecture.md](docs/architecture.md)：模块职责与数据流
 - [BACKLOG.md](BACKLOG.md)：当前状态与待办

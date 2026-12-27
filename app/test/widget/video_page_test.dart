@@ -2,8 +2,10 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:magic_fetch_app/core/components/component_manifest.dart';
 import 'package:magic_fetch_app/features/video/video_page.dart';
 
+import '../core/components/component_test_helpers.dart';
 import '../helpers/fakes.dart';
 import '../helpers/test_app.dart';
 
@@ -702,5 +704,84 @@ void main() {
     expect(find.textContaining('导出失败原因'), findsNothing);
     expect(find.text('文件已删除，可重新导出'), findsNothing);
     expect(find.byTooltip('在本地目录打开'), findsOneWidget);
+  });
+
+  testWidgets('ffmpeg 缺失时横幅可下载 ffmpeg 并刷新视频工具状态', (tester) async {
+    final zipBytes = buildZipBytes({
+      'ffmpeg.exe': List<int>.filled(200, 1),
+      'ffprobe.exe': List<int>.filled(100, 2),
+      'LICENSE.txt': 'GPL-3.0-or-later',
+    });
+    late StubHttpServer server;
+    await tester.runAsync(() async {
+      server = await StubHttpServer.start();
+    });
+    addTearDown(server.close);
+    server.handler = (request) async {
+      request.response.add(zipBytes);
+      await request.response.close();
+    };
+    final spec = testSpec(
+      archiveBytes: zipBytes,
+      urls: [server.url('/ffmpeg.zip')],
+      installedBytes: 4096,
+    );
+    final manager = createTempComponentManager(
+      manifest: ComponentManifest([spec]),
+    );
+    await tester.runAsync(() => manager.init());
+    final app = createTestApp((request) async {
+      final path = request.url.path;
+      if (path == '/api/video/tools') {
+        final installed = manager.ffmpeg.installed;
+        return jsonResponse(
+          videoToolsJson(
+            ffmpegAvailable: installed,
+            ffprobeAvailable: installed,
+            ffmpegVersion: installed ? 'ffmpeg version N-129410' : null,
+            ffmpegSource: installed ? 'managed' : null,
+            message: installed ? null : '未检测到 ffmpeg 与 ffprobe，请安装 ffmpeg 并加入 PATH',
+          ),
+        );
+      }
+      if (request.method == 'GET' && path == '/api/video/exports') {
+        return jsonResponse({'items': []});
+      }
+      return jsonResponse(
+        {'error': {'code': 'NOT_FOUND', 'message': '接口不存在'}},
+        statusCode: 404,
+      );
+    }, components: manager);
+    addTearDown(app.dispose);
+    await app.video.loadTools();
+
+    await tester.pumpWidget(wrapWithProviders(app, const VideoPage()));
+    await tester.pumpAndSettle();
+    expect(find.text('下载 ffmpeg'), findsOneWidget);
+    expect(find.text('重新检测'), findsOneWidget);
+
+    await tester.tap(find.text('下载 ffmpeg'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('下载 ffmpeg 套件'), findsOneWidget);
+
+    await tester.tap(find.text('开始下载'));
+    await tester.pump();
+    await pumpUntil(tester, () => manager.ffmpeg.installed && !manager.busy);
+    await tester.pump();
+    expect(find.text('下载安装完成'), findsOneWidget);
+
+    await tester.tap(find.text('完成'));
+    await tester.pump();
+    await pumpUntil(
+      tester,
+      () =>
+          app.video.tools?.ready == true &&
+          find.text('下载 ffmpeg').evaluate().isEmpty,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('下载 ffmpeg'), findsNothing);
+    expect(find.text('重新检测'), findsNothing);
+    expect(find.text('ffmpeg 已安装'), findsOneWidget);
   });
 }

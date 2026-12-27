@@ -6,8 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:magic_fetch_app/app.dart';
 import 'package:magic_fetch_app/core/api_client.dart';
 import 'package:magic_fetch_app/core/app_controller.dart';
+import 'package:magic_fetch_app/core/app_version.dart';
+import 'package:magic_fetch_app/core/components/component_manifest.dart';
 import 'package:provider/provider.dart';
 
+import '../core/components/component_test_helpers.dart';
 import '../helpers/fakes.dart';
 import '../helpers/test_app.dart';
 
@@ -58,7 +61,7 @@ void main() {
     expect(find.byType(AppSidebar), findsOneWidget);
     expect(find.text('magic·fetch'), findsOneWidget);
     expect(find.text('本地服务已连接'), findsOneWidget);
-    expect(find.text('v1.6'), findsOneWidget);
+    expect(find.text('v$appVersion'), findsOneWidget);
     expect(find.text('搜索'), findsWidgets);
     expect(find.text('历史'), findsWidgets);
     expect(find.text('本地'), findsWidgets);
@@ -89,6 +92,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('下载目录'), findsOneWidget);
     expect(find.text('C:/dl'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.widgetWithText(SwitchListTile, '网易云音乐'),
+      200,
+    );
     expect(find.widgetWithText(SwitchListTile, '网易云音乐'), findsOneWidget);
   });
 
@@ -160,7 +167,11 @@ void main() {
     if (devCommand != null && devCommand.isNotEmpty) {
       return;
     }
-    final app = AppController(audioBackend: FakeAudioBackend(), autoStart: true);
+    final app = AppController(
+      audioBackend: FakeAudioBackend(),
+      components: createTempComponentManager(),
+      autoStart: true,
+    );
     addTearDown(app.dispose);
     await tester.runAsync(() async {
       await app.start();
@@ -176,5 +187,84 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('本地服务启动失败'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, '重试'), findsOneWidget);
+  });
+
+  testWidgets('服务启动失败时可重新下载 sidecar 并重启服务', (tester) async {
+    final zipBytes = buildZipBytes({
+      'magic-fetch-server.exe': List<int>.filled(64, 1),
+      '_internal/python312.dll': List<int>.filled(32, 2),
+    });
+    late StubHttpServer server;
+    await tester.runAsync(() async {
+      server = await StubHttpServer.start();
+    });
+    addTearDown(server.close);
+    server.handler = (request) async {
+      request.response.add(zipBytes);
+      await request.response.close();
+    };
+    final spec = testSpec(
+      id: ComponentId.sidecar,
+      displayName: 'sidecar 本地服务',
+      version: appVersion,
+      archiveBytes: zipBytes,
+      urls: [server.url('/sidecar.zip')],
+      requiredFiles: const ['magic-fetch-server.exe'],
+      exactMembers: null,
+      installedBytes: 4096,
+    );
+    final manager = createTempComponentManager(
+      manifest: ComponentManifest([spec]),
+    );
+    final fakeSidecar = FakeSidecarManager(
+      dataDir: manager.dataDir,
+      version: appVersion,
+      failStart: true,
+    );
+    final app = AppController(
+      sidecar: fakeSidecar,
+      components: manager,
+      audioBackend: FakeAudioBackend(),
+      autoStart: true,
+    );
+    addTearDown(app.dispose);
+    await tester.runAsync(() => app.start());
+    expect(app.status, AppStatus.failed);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppController>.value(
+        value: app,
+        child: const MagicFetchApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('本地服务启动失败'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, '重试'), findsOneWidget);
+    expect(
+      find.widgetWithText(OutlinedButton, '重新下载 sidecar'),
+      findsOneWidget,
+    );
+
+    fakeSidecar.failStart = false;
+    await tester.tap(find.widgetWithText(OutlinedButton, '重新下载 sidecar'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('下载 sidecar 本地服务'), findsOneWidget);
+    await tester.tap(find.text('开始下载'));
+    await tester.pump();
+    await pumpUntil(tester, () => manager.sidecar.installed && !manager.busy);
+    await tester.pump();
+    expect(find.text('下载安装完成'), findsOneWidget);
+
+    await tester.tap(find.text('完成'));
+    await tester.pump();
+    await pumpUntil(
+      tester,
+      () => fakeSidecar.events.contains('restart') && app.status == AppStatus.ready,
+    );
+    await tester.pumpAndSettle();
+    expect(app.status, AppStatus.ready);
+    expect(find.text('本地服务启动失败'), findsNothing);
+    expect(find.text('本地服务已连接'), findsOneWidget);
   });
 }

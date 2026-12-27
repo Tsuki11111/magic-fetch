@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import logging
 import os
 import shutil
 import subprocess
@@ -16,6 +17,8 @@ from typing import Any, Awaitable, Callable
 from magic_fetch.domain.errors import MediaToolError
 from magic_fetch.video.models import ExportCancelled
 
+logger = logging.getLogger(__name__)
+
 
 @dataclass(frozen=True)
 class MediaToolsStatus:
@@ -23,6 +26,11 @@ class MediaToolsStatus:
     ffprobe_available: bool
     ffmpeg_version: str | None = None
     message: str | None = None
+    ffmpeg_path: str | None = None
+    ffprobe_path: str | None = None
+    ffmpeg_source: str | None = None
+    ffprobe_source: str | None = None
+    ffprobe_version: str | None = None
 
     @property
     def ready(self) -> bool:
@@ -167,53 +175,135 @@ class MediaToolchain(ABC):
 
 
 class SystemMediaToolchain(MediaToolchain):
+    """系统（或托管）ffmpeg/ffprobe。
+
+    每次 status / 执行时动态解析路径：显式参数或环境变量 → `<data_dir>/runtime.json`
+    记录的托管路径（Flutter 组件管理器写入）→ PATH。解析结果不缓存，因此应用内下载
+    安装 ffmpeg 后无需重启本地服务即可生效。
+    """
+
     def __init__(
         self,
         *,
         ffmpeg: str | None = None,
         ffprobe: str | None = None,
         runner: ProcessRunner | None = None,
+        data_dir: Path | None = None,
     ) -> None:
-        self._ffmpeg = ffmpeg or os.environ.get("MAGIC_FETCH_FFMPEG") or os.environ.get("MUSIC_FETCH_FFMPEG") or shutil.which("ffmpeg")
-        self._ffprobe = ffprobe or os.environ.get("MAGIC_FETCH_FFPROBE") or os.environ.get("MUSIC_FETCH_FFPROBE") or shutil.which("ffprobe")
+        self._ffmpeg_override = ffmpeg
+        self._ffprobe_override = ffprobe
+        self._data_dir = Path(data_dir) if data_dir is not None else None
         self._runner = runner or run_process
 
+    def _managed_path(self, key: str) -> str | None:
+        if self._data_dir is None:
+            return None
+        path = self._data_dir / "runtime.json"
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return None
+        except (OSError, ValueError):
+            logger.warning("runtime.json 无法读取或格式错误，忽略托管组件路径：%s", path)
+            return None
+        if not isinstance(payload, dict):
+            return None
+        value = payload.get(key)
+        if isinstance(value, str) and value.strip() and Path(value).is_file():
+            return value
+        return None
+
+    def _resolve_tool(
+        self,
+        override: str | None,
+        env_names: tuple[str, str],
+        managed_key: str,
+        which_name: str,
+    ) -> tuple[str | None, str | None]:
+        if override:
+            return override, "env"
+        for env_name in env_names:
+            value = os.environ.get(env_name)
+            if value:
+                return value, "env"
+        managed = self._managed_path(managed_key)
+        if managed:
+            return managed, "managed"
+        found = shutil.which(which_name)
+        return (found, "path") if found else (None, None)
+
+    def _resolve_ffmpeg(self) -> tuple[str | None, str | None]:
+        return self._resolve_tool(
+            self._ffmpeg_override,
+            ("MAGIC_FETCH_FFMPEG", "MUSIC_FETCH_FFMPEG"),
+            "managed_ffmpeg",
+            "ffmpeg",
+        )
+
+    def _resolve_ffprobe(self) -> tuple[str | None, str | None]:
+        return self._resolve_tool(
+            self._ffprobe_override,
+            ("MAGIC_FETCH_FFPROBE", "MUSIC_FETCH_FFPROBE"),
+            "managed_ffprobe",
+            "ffprobe",
+        )
+
+    async def _version_line(self, path: str | None) -> str | None:
+        if not path:
+            return None
+        try:
+            code, stdout, _ = await self._runner([path, "-version"], 5.0, None)
+        except MediaToolError:
+            return None
+        if code != 0:
+            return None
+        return next((line.strip() for line in stdout.splitlines() if line.strip()), None)
+
     async def status(self) -> MediaToolsStatus:
-        ffmpeg_ok = bool(self._ffmpeg)
-        ffprobe_ok = bool(self._ffprobe)
+        ffmpeg, ffmpeg_source = self._resolve_ffmpeg()
+        ffprobe, ffprobe_source = self._resolve_ffprobe()
+        ffmpeg_ok = bool(ffmpeg)
+        ffprobe_ok = bool(ffprobe)
         message: str | None = None
         if not ffmpeg_ok and not ffprobe_ok:
             message = (
-                "未检测到 ffmpeg 与 ffprobe，请安装 ffmpeg 并加入 PATH"
+                "未检测到 ffmpeg 与 ffprobe，可在「设置 > 运行环境」下载 ffmpeg，"
+                "或安装 ffmpeg 并加入 PATH"
                 "（或用 MAGIC_FETCH_FFMPEG / MAGIC_FETCH_FFPROBE 指定路径）"
             )
         elif not ffmpeg_ok:
-            message = "未检测到 ffmpeg，请安装 ffmpeg 并加入 PATH（或用 MAGIC_FETCH_FFMPEG 指定路径）"
+            message = (
+                "未检测到 ffmpeg，可在「设置 > 运行环境」下载 ffmpeg，"
+                "或安装 ffmpeg 并加入 PATH（或用 MAGIC_FETCH_FFMPEG 指定路径）"
+            )
         elif not ffprobe_ok:
-            message = "未检测到 ffprobe，请安装 ffmpeg 并加入 PATH（或用 MAGIC_FETCH_FFPROBE 指定路径）"
-        version: str | None = None
-        if ffmpeg_ok and self._ffmpeg:
-            try:
-                code, stdout, _ = await self._runner([self._ffmpeg, "-version"], 5.0, None)
-                if code == 0:
-                    version = next(
-                        (line.strip() for line in stdout.splitlines() if line.strip()), None
-                    )
-            except MediaToolError:
-                version = None
+            message = (
+                "未检测到 ffprobe，可在「设置 > 运行环境」下载 ffmpeg，"
+                "或安装 ffmpeg 并加入 PATH（或用 MAGIC_FETCH_FFPROBE 指定路径）"
+            )
+        ffmpeg_version = await self._version_line(ffmpeg)
+        ffprobe_version = await self._version_line(ffprobe)
         return MediaToolsStatus(
             ffmpeg_available=ffmpeg_ok,
             ffprobe_available=ffprobe_ok,
-            ffmpeg_version=version,
+            ffmpeg_version=ffmpeg_version,
             message=message,
+            ffmpeg_path=ffmpeg,
+            ffprobe_path=ffprobe,
+            ffmpeg_source=ffmpeg_source,
+            ffprobe_source=ffprobe_source,
+            ffprobe_version=ffprobe_version,
         )
 
     def _require_tools(self) -> tuple[str, str]:
-        if not self._ffmpeg or not self._ffprobe:
+        ffmpeg, _ = self._resolve_ffmpeg()
+        ffprobe, _ = self._resolve_ffprobe()
+        if not ffmpeg or not ffprobe:
             raise MediaToolError(
                 "未检测到 ffmpeg 或 ffprobe，无法导出，请安装 ffmpeg 并加入 PATH"
+                "（或在「设置 > 运行环境」下载 ffmpeg）"
             )
-        return self._ffmpeg, self._ffprobe
+        return ffmpeg, ffprobe
 
     async def remux_to_m4a(
         self,

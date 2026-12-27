@@ -144,6 +144,16 @@ bool Win32Window::Create(const std::wstring& title,
     return false;
   }
 
+  // Windows re-adds WS_CAPTION inside CreateWindow for overlapped frames, so
+  // strip it after creation: no native title bar, while keeping the thick
+  // resize frame, minimize/maximize boxes and system menu (shadow, snap and
+  // edge resizing stay native).
+  LONG_PTR style = GetWindowLongPtr(window, GWL_STYLE);
+  style &= ~static_cast<LONG_PTR>(WS_CAPTION);
+  SetWindowLongPtr(window, GWL_STYLE, style);
+  SetWindowPos(window, nullptr, 0, 0, 0, 0,
+               SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+
   UpdateTheme(window);
 
   return OnCreate();

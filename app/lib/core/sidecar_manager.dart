@@ -225,6 +225,25 @@ class SidecarManager extends ChangeNotifier {
     return '$appDir\\sidecar\\magic-fetch-server.exe';
   }
 
+  /// 读取运行中 sidecar 的版本号（`/api/health`）；未就绪或请求失败返回 null。
+  Future<String?> fetchVersion() async {
+    final url = _baseUrl;
+    if (url == null || _disposed) return null;
+    try {
+      final response = await _healthClient
+          .get(Uri.parse('$url/api/health'))
+          .timeout(const Duration(seconds: 3));
+      if (response.statusCode != 200) return null;
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is Map && decoded['version'] is String) {
+        return decoded['version'] as String;
+      }
+    } on Exception {
+      // 请求失败视为未知版本
+    }
+    return null;
+  }
+
   Future<bool> _ping(String baseUrl) async {
     try {
       final response = await _healthClient

@@ -2,9 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_controller.dart';
+import '../../core/components/component_manager.dart';
+import '../../core/components/component_manifest.dart';
 import '../../core/formatting.dart';
 import '../../core/models.dart';
 import '../../theme/app_theme.dart';
+import '../components/component_dialogs.dart';
 import 'video_controller.dart';
 
 class VideoPage extends StatefulWidget {
@@ -179,6 +182,22 @@ class _VideoPageState extends State<VideoPage> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<void> _downloadFfmpeg() async {
+    final video = context.read<VideoController>();
+    final manager = context.read<ComponentManager>();
+    final ok = await showComponentInstallDialog(
+      context,
+      manager: manager,
+      componentId: ComponentId.ffmpeg,
+    );
+    if (!mounted || !ok) return;
+    await video.loadTools();
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('ffmpeg 已安装')));
+  }
+
   Future<void> _openInFolder(VideoExportDto item) async {
     final path = item.filePath;
     if (path == null) return;
@@ -245,6 +264,12 @@ class _VideoPageState extends State<VideoPage> {
                 message: video.tools!.message ?? '未检测到 ffmpeg，无法导出音频',
                 actionLabel: '重新检测',
                 onAction: video.loadTools,
+                secondaryLabel: context.select<ComponentManager, bool>(
+                  (manager) => manager.hasSpec(ComponentId.ffmpeg),
+                )
+                    ? '下载 ffmpeg'
+                    : null,
+                onSecondary: _downloadFfmpeg,
               ),
             if (video.toolsError != null)
               _Banner(
@@ -936,11 +961,19 @@ class _Cover extends StatelessWidget {
 }
 
 class _Banner extends StatelessWidget {
-  const _Banner({required this.message, required this.actionLabel, required this.onAction});
+  const _Banner({
+    required this.message,
+    required this.actionLabel,
+    required this.onAction,
+    this.secondaryLabel,
+    this.onSecondary,
+  });
 
   final String message;
   final String actionLabel;
   final VoidCallback onAction;
+  final String? secondaryLabel;
+  final VoidCallback? onSecondary;
 
   @override
   Widget build(BuildContext context) {
@@ -962,6 +995,12 @@ class _Banner extends StatelessWidget {
               style: TextStyle(color: scheme.onErrorContainer, fontSize: 13, height: 1.35),
             ),
           ),
+          if (secondaryLabel != null && onSecondary != null)
+            TextButton(
+              onPressed: onSecondary,
+              style: TextButton.styleFrom(foregroundColor: scheme.onErrorContainer),
+              child: Text(secondaryLabel!),
+            ),
           TextButton(
             onPressed: onAction,
             style: TextButton.styleFrom(foregroundColor: scheme.onErrorContainer),

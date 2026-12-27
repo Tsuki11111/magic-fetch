@@ -8,6 +8,7 @@ import '../../core/api_client.dart';
 import '../../core/app_controller.dart';
 import '../../core/models.dart';
 import '../../theme/app_theme.dart';
+import '../components/runtime_section.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -240,6 +241,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 ],
               ),
             ),
+            const RuntimeSection(),
             _sectionTitle(p, '音源'),
             Card(
               child: Column(

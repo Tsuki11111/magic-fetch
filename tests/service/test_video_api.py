@@ -79,6 +79,11 @@ def test_video_tools_requires_token_and_reports_status(tmp_path: Path) -> None:
             "ffprobe_available": True,
             "ffmpeg_version": "ffmpeg version test 1.0",
             "message": None,
+            "ffprobe_version": None,
+            "ffmpeg_path": None,
+            "ffprobe_path": None,
+            "ffmpeg_source": None,
+            "ffprobe_source": None,
         }
 
     with build_client(tmp_path / "missing", toolchain=FakeToolchain(ready=False)) as client:

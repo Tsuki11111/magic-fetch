@@ -78,7 +78,7 @@ def create_app(
     repo = repository or Repository(config.db_path)
     normalizer = video_normalizer or VideoUrlNormalizer()
     resolver = video_resolver or YtDlpVideoResolver()
-    toolchain = media_toolchain or SystemMediaToolchain()
+    toolchain = media_toolchain or SystemMediaToolchain(data_dir=config.data_dir)
     downloader = video_downloader or MediaStreamDownloader()
     export_manager = video_manager or VideoExportManager(
         repo, config, normalizer, resolver, toolchain, downloader

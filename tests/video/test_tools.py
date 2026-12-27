@@ -329,3 +329,117 @@ async def test_real_ffmpeg_mux_and_inspect_mp4(tmp_path: Path) -> None:
     assert probe.video_codec == "h264"
     assert probe.audio_codec == "aac"
     assert probe.duration_ms is not None and 900 <= probe.duration_ms <= 1100
+
+
+@pytest.fixture(autouse=True)
+def _clean_tool_env(monkeypatch) -> None:
+    for name in (
+        "MAGIC_FETCH_FFMPEG",
+        "MUSIC_FETCH_FFMPEG",
+        "MAGIC_FETCH_FFPROBE",
+        "MUSIC_FETCH_FFPROBE",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+
+async def _version_runner(args: list[str], timeout: float, cancel: asyncio.Event | None):
+    if args[1] != "-version":
+        raise AssertionError(f"unexpected args {args}")
+    if "ffprobe" in Path(args[0]).name:
+        return 0, "ffprobe version 9.1-full_build\nbuilt with gcc\n", ""
+    return 0, "ffmpeg version 9.1-full_build\nbuilt with gcc\n", ""
+
+
+def _touch(path: Path) -> str:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"x")
+    return str(path)
+
+
+def _write_runtime(data_dir: Path, payload) -> None:
+    data_dir.mkdir(parents=True, exist_ok=True)
+    (data_dir / "runtime.json").write_text(json.dumps(payload), encoding="utf-8")
+
+
+async def test_status_uses_managed_paths_from_runtime_json(tmp_path: Path, monkeypatch) -> None:
+    data_dir = tmp_path / "data"
+    managed_ffmpeg = _touch(data_dir / "tools" / "ffmpeg" / "9.1" / "ffmpeg.exe")
+    managed_ffprobe = _touch(data_dir / "tools" / "ffmpeg" / "9.1" / "ffprobe.exe")
+    _write_runtime(data_dir, {"managed_ffmpeg": managed_ffmpeg, "managed_ffprobe": managed_ffprobe})
+    monkeypatch.setattr("magic_fetch.video.tools.shutil.which", lambda name: f"C:/path/{name}.exe")
+
+    toolchain = SystemMediaToolchain(data_dir=data_dir, runner=_version_runner)
+    status = await toolchain.status()
+
+    assert status.ready is True
+    assert status.ffmpeg_path == managed_ffmpeg and status.ffmpeg_source == "managed"
+    assert status.ffprobe_path == managed_ffprobe and status.ffprobe_source == "managed"
+    assert status.ffmpeg_version == "ffmpeg version 9.1-full_build"
+    assert status.ffprobe_version == "ffprobe version 9.1-full_build"
+    assert status.message is None
+
+
+async def test_env_and_constructor_override_managed_path(tmp_path: Path, monkeypatch) -> None:
+    data_dir = tmp_path / "data"
+    managed_ffmpeg = _touch(data_dir / "tools" / "ffmpeg" / "9.1" / "ffmpeg.exe")
+    managed_ffprobe = _touch(data_dir / "tools" / "ffmpeg" / "9.1" / "ffprobe.exe")
+    _write_runtime(data_dir, {"managed_ffmpeg": managed_ffmpeg, "managed_ffprobe": managed_ffprobe})
+    monkeypatch.setenv("MAGIC_FETCH_FFMPEG", "env-ffmpeg.exe")
+
+    toolchain = SystemMediaToolchain(data_dir=data_dir, runner=_version_runner)
+    status = await toolchain.status()
+    assert status.ffmpeg_path == "env-ffmpeg.exe" and status.ffmpeg_source == "env"
+    assert status.ffprobe_path == managed_ffprobe and status.ffprobe_source == "managed"
+
+    explicit = SystemMediaToolchain(
+        ffmpeg="explicit-ffmpeg.exe",
+        ffprobe="explicit-ffprobe.exe",
+        data_dir=data_dir,
+        runner=_version_runner,
+    )
+    status = await explicit.status()
+    assert status.ffmpeg_path == "explicit-ffmpeg.exe" and status.ffmpeg_source == "env"
+    assert status.ffprobe_path == "explicit-ffprobe.exe" and status.ffprobe_source == "env"
+
+
+async def test_status_picks_up_managed_path_written_after_construction(
+    tmp_path: Path, monkeypatch
+) -> None:
+    data_dir = tmp_path / "data"
+    monkeypatch.setattr("magic_fetch.video.tools.shutil.which", lambda name: f"C:/path/{name}.exe")
+    toolchain = SystemMediaToolchain(data_dir=data_dir, runner=_version_runner)
+
+    status = await toolchain.status()
+    assert status.ffmpeg_source == "path" and status.ffprobe_source == "path"
+    assert status.ffmpeg_path == "C:/path/ffmpeg.exe"
+
+    managed_ffmpeg = _touch(data_dir / "tools" / "ffmpeg" / "9.1" / "ffmpeg.exe")
+    managed_ffprobe = _touch(data_dir / "tools" / "ffmpeg" / "9.1" / "ffprobe.exe")
+    _write_runtime(data_dir, {"managed_ffmpeg": managed_ffmpeg, "managed_ffprobe": managed_ffprobe})
+
+    status = await toolchain.status()
+    assert status.ffmpeg_source == "managed" and status.ffmpeg_path == managed_ffmpeg
+    assert status.ffprobe_source == "managed" and status.ffprobe_path == managed_ffprobe
+
+    # 托管目录被删除/凭据清空后回落到 PATH
+    _write_runtime(data_dir, {"managed_ffmpeg": None, "managed_ffprobe": None})
+    status = await toolchain.status()
+    assert status.ffmpeg_source == "path" and status.ffmpeg_path == "C:/path/ffmpeg.exe"
+
+
+async def test_malformed_or_missing_managed_files_fall_back(tmp_path: Path, monkeypatch) -> None:
+    data_dir = tmp_path / "data"
+    data_dir.mkdir(parents=True)
+    (data_dir / "runtime.json").write_text("not json", encoding="utf-8")
+    monkeypatch.setattr("magic_fetch.video.tools.shutil.which", lambda name: f"C:/path/{name}.exe")
+
+    toolchain = SystemMediaToolchain(data_dir=data_dir, runner=_version_runner)
+    status = await toolchain.status()
+    assert status.ffmpeg_source == "path" and status.ffprobe_source == "path"
+
+    _write_runtime(
+        data_dir,
+        {"managed_ffmpeg": str(data_dir / "missing" / "ffmpeg.exe"), "managed_ffprobe": 123},
+    )
+    status = await toolchain.status()
+    assert status.ffmpeg_source == "path" and status.ffprobe_source == "path"
