@@ -3,7 +3,7 @@
 ## 项目是什么
 
 个人用的音乐搜索聚合、选择性下载与本地曲库播放工具：Python 3.12 负责多源搜索、SQLite 入库与下载，Flutter 负责轻量本地曲库与播放；v1.1 新增 B 站视频音频导出（解析公开视频 → 下载 AAC 音轨 → 系统 ffmpeg 无损封装为纯音频 `.m4a`），v1.5 新增 B 站视频 MP4 导出与多 P/合集批量（DASH 视频流 + AAC 音轨 → ffmpeg `-c copy` 合并 `.mp4`，单次 ≤50 项），v1.6 起「历史」仅保留在线试听过的曲目并支持清空历史、搜索抓取结果不落库（仅试听成功或下载入队时持久化）、搜索页默认单曲「下载」+ 可选多选模式、设置页数据目录可打开本地目录；v1.7 新增运行环境自助下载与修复（设置页「运行环境」可下载/校验/迁移/删除 ffmpeg 套件与重新下载 sidecar 修复包，来源本仓库 GitHub Release 资产 + 镜像前缀，SHA-256 与白名单校验）。
-当前阶段：M1–M7 + v1.1 + v1.3 + v1.4 + 播放卡顿修复 + 单实例 + 白名单修复 + 视频页定位 + 风控提示 + v1.5 MP4 导出/批量 + 视频导出记录删除/清理 + 简约蓝白粉 UI + v1.6 播放历史/搜索会话 + v1.6.2 + magic-fetch 更名/图标/仓库更名 + 启动提速 + QQ 音乐搜索修复 + v1.7 运行环境自助下载已完成（Python 端 7 个内置音源 + FastAPI 服务/流代理/下载/视频导出/CLI，256 项 pytest；Flutter Windows 应用含 SidecarManager/搜索/历史/本地/视频/下载/播放器/设置/运行环境，167 项 flutter test，`flutter analyze` 0 问题；`scripts/build_windows.ps1` 一键打包产出 `dist/magic-fetch-windows-x64.zip` 约 34.9MB，另由 `scripts/build_components.ps1` 产出 ffmpeg 套件包与 sidecar 修复包并生成内置清单 `component_manifest.g.dart`）。
+当前阶段：M1–M7 + v1.1 + v1.3 + v1.4 + 播放卡顿修复 + 单实例 + 白名单修复 + 视频页定位 + 风控提示 + v1.5 MP4 导出/批量 + 视频导出记录删除/清理 + 简约蓝白粉 UI + v1.6 播放历史/搜索会话 + v1.6.2 + magic-fetch 更名/图标/仓库更名 + 启动提速 + QQ 音乐搜索修复 + v1.7 运行环境自助下载已完成（Python 端 7 个内置音源 + FastAPI 服务/流代理/下载/视频导出/CLI，256 项 pytest；Flutter Windows 应用含 SidecarManager/搜索/历史/本地/视频/下载/播放器/设置/运行环境，171 项 flutter test，`flutter analyze` 0 问题；`scripts/build_windows.ps1` 一键打包产出 `dist/magic-fetch-windows-x64.zip` 约 35.1MB，另由 `scripts/build_components.ps1` 产出 ffmpeg 套件包与 sidecar 修复包并生成内置清单 `component_manifest.g.dart`）。
 形态：Windows 桌面优先，Flutter Windows 应用 + 随包 Python FastAPI sidecar，打包为可执行程序。
 硬约束：仅限个人学习研究；公开源只对标记可下载的条目开放下载，主流平台适配器只做公开可访问内容，不做 VIP/付费/DRM/验证码绕过。酷狗匿名取流需登录，当前仅元数据适配器。B 站功能只处理匿名公开内容（单视频、多 P 投稿或公开合集，批量仅 MP4 且单次 ≤50 项，不做 UP 主空间/系列/收藏夹/全站抓取），不传 Cookie/账号参数，VIP/付费/充电/登录可见/风控校验内容直接失败并给中文原因，不绕过；音视频下载地址都过域名白名单。
 
@@ -31,7 +31,7 @@
 - CLI 视频导出：`./.venv/Scripts/python.exe -m magic_fetch video "https://www.bilibili.com/video/BV1h7C1z6E3c"`（默认 `--format m4a`；`--format mp4` 导出视频，多 P 无 `?p=` 或合集链接自动批量导出全部 MP4；也接受 BV 号、av 号、b23.tv 短链、`?p=N`；需要系统 `ffmpeg`/`ffprobe`）
 - 构建 sidecar：`./.venv/Scripts/python.exe -m PyInstaller --noconfirm --clean packaging/server.spec` → `dist/magic-fetch-server/`（约 38MB；必须打包 `magic_fetch/library/migrations/*.sql`，并 `collect_submodules("yt_dlp")`，见 spec）
 - Flutter 静态检查：`cd app && /d/flutter-sdk/flutter/bin/flutter analyze`（需设置镜像环境变量，见环境坑）
-- Flutter 测试：`cd app && /d/flutter-sdk/flutter/bin/flutter test`（167 项；组件测试见环境坑）
+- Flutter 测试：`cd app && /d/flutter-sdk/flutter/bin/flutter test`（171 项；组件测试见环境坑）
 - Flutter 构建：`cd app && /d/flutter-sdk/flutter/bin/flutter build windows --release`
 - 构建运行环境组件包并生成内置清单：`powershell -ExecutionPolicy Bypass -File scripts/build_components.ps1`（`-FfmpegArchivePath <zip>` 可离线复用）→ `dist/magic-fetch-ffmpeg-windows-x64-<ffmpeg版本>.zip`、`dist/magic-fetch-server-windows-x64-<Version>.zip`，并改写 `app/lib/core/components/component_manifest.g.dart`（需先有 `dist/magic-fetch-server/`）
 - 一键打包绿色包：`powershell -ExecutionPolicy Bypass -File scripts/build_windows.ps1` → `dist/magic-fetch-windows-x64.zip`（内部依次 PyInstaller → build_components.ps1 → Flutter release → 合并 → zip）
