@@ -89,6 +89,34 @@ class _FatalUrlFailure implements Exception {
 
 class _VerificationFailure implements Exception {}
 
+class _StallTimeout implements Exception {
+  const _StallTimeout();
+}
+
+/// 让 [future] 可被 [token] 立即中止：取消时不等底层连接超时，直接以 [DownloadCancelled] 结束。
+/// 底层 future 之后的结果/错误会被吞掉，避免未处理异常。
+Future<T> _cancelable<T>(Future<T> future, CancelToken token) {
+  if (token.isCancelled) {
+    future.ignore();
+    return Future.error(DownloadCancelled());
+  }
+  final completer = Completer<T>();
+  void onCancel() {
+    if (!completer.isCompleted) completer.completeError(DownloadCancelled());
+  }
+
+  token.addListener(onCancel);
+  future.then(
+    (value) {
+      if (!completer.isCompleted) completer.complete(value);
+    },
+    onError: (Object error, StackTrace stackTrace) {
+      if (!completer.isCompleted) completer.completeError(error, stackTrace);
+    },
+  );
+  return completer.future.whenComplete(() => token.removeListener(onCancel));
+}
+
 class _DigestSink implements Sink<Digest> {
   Digest? value;
 
@@ -103,6 +131,8 @@ class ComponentDownloader {
   ComponentDownloader({
     HttpClient Function()? clientFactory,
     this.connectTimeout = const Duration(seconds: 15),
+    this.responseTimeout = const Duration(seconds: 20),
+    this.stallTimeout = const Duration(seconds: 30),
     this.retryDelays = const [Duration(seconds: 1), Duration(seconds: 2)],
     DateTime Function()? now,
     this.speedSampleInterval = const Duration(milliseconds: 200),
@@ -111,6 +141,12 @@ class ComponentDownloader {
 
   final HttpClient Function() _clientFactory;
   final Duration connectTimeout;
+
+  /// 发出请求后等待响应头的上限；超时按可重试的网络失败处理。
+  final Duration responseTimeout;
+
+  /// 下载过程中连续未收到任何数据的上限；超时按可重试的网络失败处理。
+  final Duration stallTimeout;
 
   /// 同一 URL 失败后的退避间隔；长度即同一 URL 的最大重试次数（默认 2 次：1s、2s）。
   final List<Duration> retryDelays;
@@ -203,10 +239,22 @@ class ComponentDownloader {
 
     cancelToken.addListener(onCancel);
     try {
-      final request = await client.getUrl(Uri.parse(url));
+      final request = await _cancelable(
+        client.getUrl(Uri.parse(url)),
+        cancelToken,
+      );
       request.headers.set(HttpHeaders.userAgentHeader, 'magic-fetch/$appVersion');
       request.followRedirects = true;
-      final response = await request.close();
+      final HttpClientResponse response;
+      try {
+        response = await _cancelable(
+          request.close(),
+          cancelToken,
+        ).timeout(responseTimeout);
+      } on TimeoutException {
+        if (cancelToken.isCancelled) throw DownloadCancelled();
+        throw _RetryableFailure('等待服务器响应超时');
+      }
       if (cancelToken.isCancelled) {
         await response.drain<void>().catchError((_) {});
         throw DownloadCancelled();
@@ -233,7 +281,10 @@ class ComponentDownloader {
           speedBytesPerSec: 0,
         ),
       );
-      await for (final chunk in response) {
+      await for (final chunk in response.timeout(
+        stallTimeout,
+        onTimeout: (sink) => sink.addError(const _StallTimeout()),
+      )) {
         if (cancelToken.isCancelled || forceClosed) throw DownloadCancelled();
         received += chunk.length;
         if (received > spec.sizeBytes) throw _VerificationFailure();
@@ -274,6 +325,9 @@ class ComponentDownloader {
       rethrow;
     } on _FatalUrlFailure {
       rethrow;
+    } on _StallTimeout {
+      if (cancelToken.isCancelled) throw DownloadCancelled();
+      throw _RetryableFailure('下载超时：长时间未收到数据');
     } on TimeoutException {
       if (cancelToken.isCancelled) throw DownloadCancelled();
       throw _RetryableFailure('连接超时');

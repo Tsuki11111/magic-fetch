@@ -31,7 +31,7 @@
 
 ## 下载安装（Windows 一键绿色包）
 
-本仓库的 [Releases](https://github.com/Tsuki11111/magic-fetch/releases/latest) 页面提供可直接运行的绿色包 `magic-fetch-windows-x64.zip`（约 34.9 MB）：
+本仓库的 [Releases](https://github.com/Tsuki11111/magic-fetch/releases/latest) 页面提供可直接运行的绿色包 `magic-fetch-windows-x64.zip`（约 35.1 MB）：
 
 1. 下载并解压到任意目录（建议使用不含中文或空格的英文路径）。
 2. 双击 `magic-fetch.exe` 即可运行，无需安装 Python 或其他依赖。

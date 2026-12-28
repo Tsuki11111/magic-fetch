@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -347,4 +348,206 @@ void main() {
     expect(token.isCancelled, isTrue);
     expect(staging.listSync(), isEmpty);
   });
+
+  test('连接阶段取消：立即抛 DownloadCancelled，不等待连接超时', () async {
+    final staging = await _tempDir();
+    final client = _HangingHttpClient();
+    final token = CancelToken();
+    final spec = testSpec(
+      archiveBytes: const [1, 2, 3],
+      urls: ['http://127.0.0.1:9/a.zip'],
+    );
+    final stopwatch = Stopwatch()..start();
+    Future<void>.delayed(const Duration(milliseconds: 80), token.cancel);
+    await expectLater(
+      ComponentDownloader(
+        clientFactory: () => client,
+        connectTimeout: const Duration(seconds: 10),
+        retryDelays: const [],
+      ).download(
+        spec: spec,
+        stagingDir: staging.path,
+        mirrorPrefix: null,
+        onProgress: (_) {},
+        cancelToken: token,
+      ),
+      throwsA(isA<DownloadCancelled>()),
+    );
+    expect(stopwatch.elapsedMilliseconds, lessThan(1500));
+    expect(client.closedForce, isTrue);
+    expect(staging.listSync(), isEmpty);
+  });
+
+  test('等待响应头超时：按重试策略重试，第二次成功', () async {
+    final payload = List<int>.generate(48 * 1024, (i) => i % 251);
+    final staging = await _tempDir();
+    final server = await _StubServer.start();
+    addTearDown(server.close);
+    final release = Completer<void>();
+    addTearDown(() {
+      if (!release.isCompleted) release.complete();
+    });
+    server.handler = (request) async {
+      if (server.paths.length == 1) {
+        await release.future;
+        return;
+      }
+      request.response.contentLength = payload.length;
+      request.response.add(payload);
+      await request.response.close();
+    };
+    final spec = testSpec(archiveBytes: payload, urls: [server.url()]);
+    final result = await ComponentDownloader(
+      responseTimeout: const Duration(milliseconds: 300),
+      retryDelays: const [Duration(milliseconds: 20)],
+    ).download(
+      spec: spec,
+      stagingDir: staging.path,
+      mirrorPrefix: null,
+      onProgress: (_) {},
+      cancelToken: CancelToken(),
+    );
+    expect(server.paths.length, 2);
+    expect(File(result.partPath).readAsBytesSync(), payload);
+  });
+
+  test('等待响应头超时且无重试：报等待响应超时并清理 .part', () async {
+    final staging = await _tempDir();
+    final server = await _StubServer.start();
+    addTearDown(server.close);
+    final release = Completer<void>();
+    addTearDown(() {
+      if (!release.isCompleted) release.complete();
+    });
+    server.handler = (request) async {
+      await release.future;
+    };
+    final spec = testSpec(archiveBytes: const [1, 2, 3], urls: [server.url()]);
+    await expectLater(
+      ComponentDownloader(
+        responseTimeout: const Duration(milliseconds: 250),
+        retryDelays: const [],
+      ).download(
+        spec: spec,
+        stagingDir: staging.path,
+        mirrorPrefix: null,
+        onProgress: (_) {},
+        cancelToken: CancelToken(),
+      ),
+      throwsA(
+        isA<DownloadException>().having(
+          (e) => e.message,
+          'message',
+          allOf(
+            startsWith('下载失败：网络不可用或下载源不可达'),
+            contains('等待服务器响应超时'),
+          ),
+        ),
+      ),
+    );
+    expect(staging.listSync(), isEmpty);
+  });
+
+  test('下载中途长时间无数据：中断并报下载超时', () async {
+    final staging = await _tempDir();
+    final server = await _StubServer.start();
+    addTearDown(server.close);
+    final release = Completer<void>();
+    addTearDown(() {
+      if (!release.isCompleted) release.complete();
+    });
+    server.handler = (request) async {
+      final response = request.response;
+      response.contentLength = 1024 * 1024;
+      response.bufferOutput = false;
+      response.add(List<int>.filled(1024, 7));
+      await response.flush();
+      await release.future;
+    };
+    final spec = testSpec(
+      archiveBytes: List<int>.filled(1024 * 1024, 7),
+      urls: [server.url()],
+    );
+    await expectLater(
+      ComponentDownloader(
+        stallTimeout: const Duration(milliseconds: 250),
+        retryDelays: const [],
+      ).download(
+        spec: spec,
+        stagingDir: staging.path,
+        mirrorPrefix: null,
+        onProgress: (_) {},
+        cancelToken: CancelToken(),
+      ),
+      throwsA(
+        isA<DownloadException>().having(
+          (e) => e.message,
+          'message',
+          allOf(
+            startsWith('下载失败：网络不可用或下载源不可达'),
+            contains('长时间未收到数据'),
+          ),
+        ),
+      ),
+    );
+    expect(staging.listSync(), isEmpty);
+  });
+
+  test('下载中途无数据时取消：立即生效', () async {
+    final staging = await _tempDir();
+    final server = await _StubServer.start();
+    addTearDown(server.close);
+    final release = Completer<void>();
+    addTearDown(() {
+      if (!release.isCompleted) release.complete();
+    });
+    server.handler = (request) async {
+      final response = request.response;
+      response.contentLength = 1024 * 1024;
+      response.bufferOutput = false;
+      response.add(List<int>.filled(1024, 7));
+      await response.flush();
+      await release.future;
+    };
+    final spec = testSpec(
+      archiveBytes: List<int>.filled(1024 * 1024, 7),
+      urls: [server.url()],
+    );
+    final token = CancelToken();
+    final stopwatch = Stopwatch()..start();
+    await expectLater(
+      ComponentDownloader(retryDelays: const []).download(
+        spec: spec,
+        stagingDir: staging.path,
+        mirrorPrefix: null,
+        onProgress: (progress) {
+          if (progress.receivedBytes > 0) token.cancel();
+        },
+        cancelToken: token,
+      ),
+      throwsA(isA<DownloadCancelled>()),
+    );
+    expect(stopwatch.elapsedMilliseconds, lessThan(2000));
+    expect(staging.listSync(), isEmpty);
+  });
+}
+
+/// 模拟连接阶段一直挂起的 HttpClient（getUrl 永不返回）。
+class _HangingHttpClient implements HttpClient {
+  bool closedForce = false;
+
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) =>
+      Completer<HttpClientRequest>().future;
+
+  @override
+  set connectionTimeout(Duration? value) {}
+
+  @override
+  void close({bool force = false}) {
+    closedForce = force;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

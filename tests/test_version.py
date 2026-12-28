@@ -34,4 +34,4 @@ def test_version_consistent_across_languages() -> None:
         "app_version.dart": _dart_version(),
     }
     assert len(set(versions.values())) == 1, versions
-    assert versions["pyproject"] == "1.7.0"
+    assert versions["pyproject"] == "1.7.1"
