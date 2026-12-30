@@ -1,7 +1,7 @@
 name: magic_fetch_app
 description: "magic-fetch 桌面端：多源音乐搜索、在线试听、选择性下载与本地曲库。"
 publish_to: 'none'
-version: 1.7.1+1
+version: 1.7.2+1
 
 environment:
   sdk: ^3.14.0

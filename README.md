@@ -37,7 +37,7 @@
 2. 双击 `magic-fetch.exe` 即可运行，无需安装 Python 或其他依赖。
 3. 应用会自动启动随包的本地服务（仅监听 `127.0.0.1`），数据保存在 `%LOCALAPPDATA%\magic-fetch`（首次启动会自动迁移旧版 `%LOCALAPPDATA%\music-fetch` 中的历史与设置）。
 
-系统要求：Windows 10 / 11 x64。B 站音频/视频导出需要 `ffmpeg` 与 `ffprobe`：可在应用内「设置 > 运行环境」一键下载（来自本仓库 GitHub Release 的 ffmpeg 套件，自动校验 SHA-256，可改安装目录/迁移，不内嵌在绿色包里），也可使用系统已安装并加入 `PATH` 的版本。
+系统要求：Windows 10 / 11 x64（绿色包已自带 VC++ 运行时 DLL，无需另装 Microsoft Visual C++ Redistributable）。B 站音频/视频导出需要 `ffmpeg` 与 `ffprobe`：可在应用内「设置 > 运行环境」一键下载（来自本仓库 GitHub Release 的 ffmpeg 套件，自动校验 SHA-256，可改安装目录/迁移，不内嵌在绿色包里），也可使用系统已安装并加入 `PATH` 的版本。
 
 ### 快速使用
 

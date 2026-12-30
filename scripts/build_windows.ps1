@@ -7,15 +7,15 @@ Set-Location $Root
 $Python = Join-Path $Root ".venv\Scripts\python.exe"
 if (-not (Test-Path $Python)) { throw "未找到 $Python，请先创建 .venv 并安装 requirements-dev.txt" }
 
-Write-Host "[1/5] 构建 Python sidecar（PyInstaller onedir + windowed）"
+Write-Host "[1/6] 构建 Python sidecar（PyInstaller onedir + windowed）"
 & $Python -m PyInstaller --noconfirm --clean packaging\server.spec
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller 构建失败" }
 
-Write-Host "[2/5] 构建运行环境组件包并生成 Flutter 内置清单"
+Write-Host "[2/6] 构建运行环境组件包并生成 Flutter 内置清单"
 & (Join-Path $Root "scripts\build_components.ps1")
 if ($LASTEXITCODE -ne 0) { throw "运行环境组件包构建失败" }
 
-Write-Host "[3/5] 构建 Flutter Windows release"
+Write-Host "[3/6] 构建 Flutter Windows release"
 $Flutter = Get-Command flutter -ErrorAction SilentlyContinue
 if (-not $Flutter -and (Test-Path "D:\flutter-sdk\flutter\bin\flutter.bat")) {
     $Flutter = "D:\flutter-sdk\flutter\bin\flutter.bat"
@@ -64,12 +64,16 @@ try {
 }
 
 if (-not (Test-Path $ReleaseDir)) { throw "未找到 Flutter 产物目录：$ReleaseDir" }
+
+Write-Host "[4/6] 复制 VC++ 运行时 DLL 到发布目录"
+& (Join-Path $Root "scripts\copy_vc_runtime.ps1") -ReleaseDir $ReleaseDir
+
 $SidecarTarget = Join-Path $ReleaseDir "sidecar"
-Write-Host "[4/5] 拷贝 sidecar 到 $SidecarTarget"
+Write-Host "[5/6] 拷贝 sidecar 到 $SidecarTarget"
 if (Test-Path $SidecarTarget) { Remove-Item -Recurse -Force $SidecarTarget }
 Copy-Item -Recurse (Join-Path $Root "dist\magic-fetch-server") $SidecarTarget
 
-Write-Host "[5/5] 打包 zip"
+Write-Host "[6/6] 打包 zip"
 $Zip = Join-Path $Root "dist\magic-fetch-windows-x64.zip"
 if (Test-Path $Zip) { Remove-Item -Force $Zip }
 Compress-Archive -Path (Join-Path $ReleaseDir "*") -DestinationPath $Zip
